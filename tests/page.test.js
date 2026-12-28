@@ -73,3 +73,56 @@ test('the ERC exercise', () => {
   page.tick(box('No PWR_FLAG on +5V'), true);
   assert.equal(box('Two PWR_FLAGs').checked, false);
 });
+
+const slide = (page, input, value) => { input.value = `${value}`; input.dispatchEvent(new page.window.Event('input')); };
+
+test('the clearance and width exercises', () => {
+  const page = openPage({ hash: '#/lesson/boardsetup' });
+  const [clearance, width] = page.all('.lab');
+  const says = (l) => l.querySelector('.says').textContent;
+  assert.match(says(clearance), /^Needed: 0\.20 mm, the board minimum wins\. This is a clearance violation/);
+  const dials = clearance.querySelectorAll('input');
+  slide(page, dials[2], 0.2);
+  assert.match(says(clearance), /This is allowed/);
+  slide(page, dials[1], 0.4);
+  assert.match(says(clearance), /^Needed: 0\.40 mm, the net class wins\. This is a clearance violation/);
+  assert.equal(says(width), 'At least 0.30 mm wide');
+  page.tick(width.querySelector('input[type=checkbox]'), true);
+  assert.equal(says(width), 'At least 0.15 mm wide');
+});
+
+test('the placement exercise ends at the shortest tracks', () => {
+  const page = openPage({ hash: '#/lesson/placement' });
+  assert.match(page.text('.lab .says'), /You can do better/);
+  page.button('Turn R1').click();
+  assert.match(page.text('.lab .says'), /You can do better/);
+  page.button('Turn D1').click();
+  assert.match(page.text('.lab .says'), /^Tracks to draw: 13\.3 mm\. This is the shortest/);
+});
+
+test('the zone exercise: a moved pad needs a new fill', () => {
+  const page = openPage({ hash: '#/lesson/zones' });
+  assert.match(page.text('.lab .says'), /only an outline/);
+  page.button('Fill the zone').click();
+  assert.match(page.text('.lab .says'), /Four spokes/);
+  slide(page, page.one('.lab input[type=range]'), 9);
+  assert.match(page.text('.lab .says'), /out of date/);
+  page.button('Fill the zone').click();
+  page.tick(page.all('.lab input[type=checkbox]')[1], false);
+  assert.match(page.text('.lab .says'), /old settings/);
+  page.button('Fill the zone').click();
+  assert.match(page.text('.lab .says'), /no net/);
+});
+
+test('the DRC exercise', () => {
+  const page = openPage({ hash: '#/lesson/drc' });
+  const box = (words) => page.all('.faults label').find((l) => l.textContent.includes(words)).querySelector('input');
+  assert.equal(page.text('.lab .says'), '2 reports');
+  page.tick(box('squeezed'), false); page.tick(box('No track'), false);
+  assert.match(page.text('.lab .says'), /This board can be made/);
+  page.tick(box('screw head'), true);
+  assert.match(page.text('.lab .says'), /the check cannot know that/);
+  page.tick(box('board edge'), true); page.tick(box('No track'), true);
+  assert.equal(box('board edge').checked, false);
+  assert.match(page.text('.violations'), /Missing connection between items \(net LED_A\)/);
+});

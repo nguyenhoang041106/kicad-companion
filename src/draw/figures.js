@@ -1,5 +1,7 @@
 // The still pictures in the lessons. Each entry: the SVG and a caption.
 
+import { boardPicture, footprintPicture } from './board.js';
+import { ledBoard } from '../labs/board.js';
 import { INK, sheet, text, wire, dot, resistor, led, connector, supply, ground, flag, label, line, pin, loosePin, looseWire } from './schematic.js';
 
 /** The LED circuit. Used by the lessons and by the first board. */
@@ -58,6 +60,8 @@ function pwrflag() {
 }
 
 export const FIGURES = {
+  footprint: { svg: footprintPicture, caption: 'The footprint of a 5 mm LED. Pad 1 is square and is the cathode.' },
+  board: { svg: () => boardPicture(ledBoard()), caption: 'The finished LED board. Red is copper on the front, blue the ground zone on the back.' },
   workflow: { svg: workflow, caption: 'Read it row by row. Green steps are checks.' },
   symbols: { svg: symbols, caption: 'Open pins carry a small circle until something is connected.' },
   labels: { svg: labels, caption: 'Labels connect by name.' },

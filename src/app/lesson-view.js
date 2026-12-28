@@ -10,6 +10,7 @@ function block(b) {
   if (b.p) return el('p', {}, ...rich(b.p));
   if (b.warn) return el('p', { class: 'warn' }, ...rich(b.warn));
   if (b.ul) return el('ul', {}, ...b.ul.map((x) => el('li', {}, ...rich(x))));
+  if (b.ol) return el('ol', {}, ...b.ol.map((x) => el('li', {}, ...rich(x))));
   if (b.table) return tableOf(b.table);
   if (b.fig) return figure(b.fig);
   if (b.lab) return LABS[b.lab]();

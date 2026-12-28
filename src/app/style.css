@@ -102,6 +102,9 @@ th { color: var(--soft); font-weight: 600; font-size: .92rem; }
 input[type='checkbox'], input[type='radio'] { width: 1.15rem; height: 1.15rem; flex: none; accent-color: var(--link); }
 input[type='range'] { accent-color: var(--link); vertical-align: middle; }
 .slide { display: inline-flex; align-items: center; gap: .6rem; }
+.dial { display: grid; grid-template-columns: 13rem 1fr 5rem; gap: .2rem 1rem; align-items: center; margin: .4rem 0; min-height: 2.2rem; }
+.dial input { width: 100%; }
+.dial output { font-variant-numeric: tabular-nums; font-weight: 600; }
 fieldset { border: 0; padding: 0; margin: 1rem 0; min-width: 0; }
 legend { font-weight: 600; padding: 0; }
 .faults { display: grid; grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); gap: 0 1.2rem; }
@@ -138,6 +141,8 @@ button:disabled { opacity: .45; cursor: default; filter: none; }
   #shell { padding: 1.2rem 1rem 2rem; }
   .lab { padding: .8rem .9rem 1rem; }
   .picture { overflow-x: auto; }
+  .dial { grid-template-columns: 1fr auto; }
+  .dial input { grid-column: 1 / -1; grid-row: 2; }
   .picture.wide svg { min-width: 34rem; }
   .button, .turn a { width: 100%; text-align: center; }
 }

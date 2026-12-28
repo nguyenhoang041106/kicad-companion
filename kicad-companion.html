@@ -110,6 +110,9 @@ th { color: var(--soft); font-weight: 600; font-size: .92rem; }
 input[type='checkbox'], input[type='radio'] { width: 1.15rem; height: 1.15rem; flex: none; accent-color: var(--link); }
 input[type='range'] { accent-color: var(--link); vertical-align: middle; }
 .slide { display: inline-flex; align-items: center; gap: .6rem; }
+.dial { display: grid; grid-template-columns: 13rem 1fr 5rem; gap: .2rem 1rem; align-items: center; margin: .4rem 0; min-height: 2.2rem; }
+.dial input { width: 100%; }
+.dial output { font-variant-numeric: tabular-nums; font-weight: 600; }
 fieldset { border: 0; padding: 0; margin: 1rem 0; min-width: 0; }
 legend { font-weight: 600; padding: 0; }
 .faults { display: grid; grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); gap: 0 1.2rem; }
@@ -146,6 +149,8 @@ button:disabled { opacity: .45; cursor: default; filter: none; }
   #shell { padding: 1.2rem 1rem 2rem; }
   .lab { padding: .8rem .9rem 1rem; }
   .picture { overflow-x: auto; }
+  .dial { grid-template-columns: 1fr auto; }
+  .dial input { grid-column: 1 / -1; grid-row: 2; }
   .picture.wide svg { min-width: 34rem; }
   .button, .turn a { width: 100%; text-align: center; }
 }
@@ -440,17 +445,226 @@ const SCHEMATIC_LESSONS = [
 return { SCHEMATIC_LESSONS };
 })();
 
-// src/content/course.js
+// src/content/lessons-board.js
 const module3 = (() => {
+// Lessons 8 to 13: from footprints to a routed board that passes DRC.
+// Text marks: **bold**, `code`, [[key]], {Menu > Item}.
+
+const SCH = 'https://docs.kicad.org/10.0/en/eeschema/eeschema.html';
+const PCB = 'https://docs.kicad.org/10.0/en/pcbnew/pcbnew.html';
+const CALC = 'https://docs.kicad.org/10.0/en/pcb_calculator/pcb_calculator.html';
+
+const BOARD_LESSONS = [
+  {
+    id: 'footprints', module: 'board', title: 'Choose a footprint for every part',
+    purpose: 'The footprint decides whether the real part fits. A wrong one is the most expensive small mistake, because you notice it when the parcel arrives.',
+    goals: ['Assign footprints one by one or in a list', 'Read a footprint name', 'Check a footprint against the part in your hand'],
+    blocks: [
+      { fig: 'footprint' },
+      { h: 'Four ways to assign' },
+      { ul: ['**One symbol:** put the mouse on it and press [[F]], or open its properties with [[E]] and click the library icon in the Footprint field.', '**While placing:** pick the footprint in the symbol chooser.', '**All symbols in a list:** {Tools > Assign Footprints…}. Libraries are on the left, your symbols in the middle, matching footprints on the right. Double-click a footprint to assign it, and the tool moves to the next symbol without one.', '**As a table:** {Tools > Edit Symbol Fields…}, good for ten equal resistors.'] },
+      { p: 'If the right-hand list in Assign Footprints is empty, a filter is hiding everything. The buttons at the top switch the filters for the symbol, the pin count and the library.' },
+      { h: 'Reading the name' },
+      { table: { head: ['Name', 'Meaning'], rows: [
+        ['`R_Axial_DIN0207_L6.3mm_D2.5mm_P10.16mm_Horizontal`', 'Resistor with legs, body 6.3 mm long and 2.5 mm thick, holes 10.16 mm apart, lying flat'],
+        ['`LED_D5.0mm`', 'Round LED, 5 mm across'],
+        ['`PinHeader_1x02_P2.54mm_Vertical`', 'One row of two pins, 2.54 mm apart, standing up'],
+        ['`R_0805_2012Metric`', 'Surface-mount chip, 0805 in inch code, 2.0 × 1.25 mm'],
+        ['`..._HandSolder`', 'The same part with longer pads for a soldering iron'],
+      ] } },
+      { h: 'Check it against the real part' },
+      { ol: ['Measure the distance between the legs, centre to centre. It must match the pitch.', 'Measure the thickest leg. The hole should be about 0.2 mm wider or more.', 'Compare the pad numbers with the pin numbers in the datasheet. For an LED: which pad is the cathode?'] },
+      { warn: 'Inch code 0603 and metric code 0603 are different sizes. Inch 0603 is 1.6 × 0.8 mm. Metric 0603 is 0.6 × 0.3 mm. KiCad\'s names carry both numbers so that you can tell.' },
+    ],
+    steps: [
+      { do: 'Open the list of symbols and footprints.', menu: 'Tools > Assign Footprints…', see: 'J1, R1 and D1 in the middle column.' },
+      { do: 'Assign the three footprints from the table above. Give the mounting holes H1 and H2 the footprint `MountingHole_3.2mm_M3`.', see: 'Every line in the middle column ends with a footprint.' },
+      { do: 'Click **Apply, Save Schematic & Continue**, then **OK**.' },
+      { do: 'Print the board later at 1:1 on paper and push the real parts through it.', why: 'It costs one sheet of paper and finds what no check can.' },
+    ],
+    mistakes: [
+      { what: 'Choosing by the picture alone.', see: 'The LED fits, but its cathode sits on the anode pad.', fix: 'Compare pad numbers with pin numbers in the datasheet.' },
+      { what: 'Mixing up 2.54 mm and 2.50 mm pitch.', see: 'A 2-pin part still goes in. A 10-pin part is off by 0.36 mm at the end.', fix: 'Measure across many pins and divide.' },
+      { what: 'Closing Assign Footprints with Cancel.', see: 'The assignments are gone.', fix: 'Close it with **OK**.' },
+    ],
+    sources: [{ title: 'Schematic Editor: Assigning Footprints', url: SCH }],
+  },
+  {
+    id: 'boardsetup', module: 'board', title: 'Set the rules, then bring the parts in',
+    purpose: 'Your board maker can only make tracks and holes above a certain size. Tell KiCad these limits first, and it will stop you from drawing what cannot be made.',
+    goals: ['Enter the limits of a board maker', 'Give power nets their own width', 'Move the schematic to the board'],
+    blocks: [
+      { h: 'Two sets of numbers' },
+      { p: '**Constraints** are the absolute limits of the board. Nothing may go below them. **Net classes** are the values you normally want for a group of nets. The clearance of a net class is a rule. Its track width and via size are only the starting values that the router offers you.' },
+      { lab: 'clearance' },
+      { h: 'Where to type them' },
+      { ul: ['Limits: {Board Setup > Design Rules > Constraints}', 'Net classes: {Board Setup > Design Rules > Net Classes}', 'Number of copper layers: {Board Setup > Board Stackup > Physical Stackup}'] },
+      { p: 'Take the numbers from your board maker\'s capability page, then stay a little above them. These are comfortable for a first two-layer board at common low-cost makers. Check them against yours.' },
+      { table: { head: ['Rule', 'Value'], rows: [['Minimum clearance', '0.2 mm'], ['Minimum track width', '0.2 mm'], ['Copper to edge', '0.5 mm'], ['Minimum hole', '0.3 mm'], ['Class Default', 'track 0.25 mm'], ['Class Power, for `+5V` and `GND`', 'track 0.8 mm']] } },
+      { h: 'How wide should a track be?' },
+      { p: 'A track is a thin resistor, so current warms it. The formula below comes from the IPC-2221 standard. KiCad\'s own Calculator uses the same standard.' },
+      { lab: 'width' },
+      { h: 'From schematic to board' },
+      { p: 'Press [[F8]] in either editor. KiCad lists every change, you click **Update PCB**, and the footprints hang on the mouse until you click. Do it again after every change in the schematic. It is safe to repeat.' },
+    ],
+    steps: [
+      { do: 'Open the PCB Editor from the project window, then open its setup dialog.', menu: 'File > Board Setup…' },
+      { do: 'Enter the constraints from the table.', menu: 'Board Setup > Design Rules > Constraints' },
+      { do: 'Add a net class named Power with 0.8 mm tracks. Give it the nets `+5V` and `GND`.', menu: 'Board Setup > Design Rules > Net Classes', see: 'Two classes, Default and Power, and two lines that assign the nets.' },
+      { do: 'Update the board and click once to drop the parts.', key: 'F8', menu: 'Tools > Update PCB from Schematic…', see: 'Footprints joined by thin ratsnest lines.' },
+    ],
+    mistakes: [
+      { what: 'Setting the rules after routing.', see: 'Dozens of DRC errors on tracks that took you an evening.', fix: 'Fill in Board Setup before the first track.' },
+      { what: 'Setting a net class clearance below the board minimum and expecting it to work.', see: 'KiCad keeps using the larger number.', fix: 'Lower the constraint too, if your board maker allows it.' },
+      { what: 'Adding a missing part by hand in the PCB Editor.', see: 'It has no nets, and the next update may remove it.', fix: 'Add it to the schematic and press [[F8]].' },
+    ],
+    sources: [{ title: 'PCB Editor: Board setup, Update PCB From Schematic', url: PCB }, { title: 'PCB Calculator: Track Width', url: CALC }],
+  },
+  {
+    id: 'placement', module: 'board', title: 'Draw the edge and place the parts',
+    purpose: 'Good placement makes routing easy. Most of the work of a tidy board happens before the first track.',
+    goals: ['Draw a closed board outline', 'Place parts so that few connections cross', 'Leave room for screws, plugs and fingers'],
+    blocks: [
+      { h: 'The outline' },
+      { p: 'The board edge is whatever you draw on the layer `Edge.Cuts`. It must be one closed shape. A closed shape inside it becomes a cutout. Zones only fill inside the outline, so draw it early.' },
+      { h: 'A good order' },
+      { ol: ['Things with a fixed place: mounting holes, connectors, switches.', 'The main part, for example the microcontroller.', 'Its helpers. Put each decoupling capacitor right at the power pin it serves.', 'Everything else, turned so that the ratsnest lines are short and do not cross.'] },
+      { lab: 'placement' },
+      { h: 'Moving things' },
+      { ul: ['[[M]] moves and [[R]] turns.', '[[F]] flips a selected footprint to the other side of the board.', '[[T]] asks for a reference and hands you that part.', '[[Shift+M]] moves by an exact distance, [[Shift+P]] places relative to another item.', '[[M]] on a routed part leaves its tracks behind. [[D]] drags the part and takes the tracks along.'] },
+      { p: 'Pink courtyards show the room each part needs. While you move a part, KiCad marks courtyards that collide.' },
+    ],
+    steps: [
+      { do: 'Click `Edge.Cuts` in the Appearance panel, then draw a rectangle of 40 × 25 mm with the rectangle tool on the right.', why: 'Set the grid to 1 mm or 0.5 mm first and the corners land on round numbers.', see: 'One closed line around the parts.' },
+      { do: 'Put H1 and H2 in opposite corners, each 4 mm from both edges.', key: 'Shift+M', see: 'An M3 screw head is about 6 mm wide, so it stays on the board.' },
+      { do: 'Put J1 at the left edge, then R1, then D1, in a row.', key: 'M' },
+      { do: 'Turn R1 and D1 until the ratsnest lines stop crossing.', key: 'R' },
+      { do: 'Look at it in 3D.', key: 'Alt+3', see: 'A board with your parts on it. If there is no board, the outline is not closed.' },
+    ],
+    mistakes: [
+      { what: 'Drawing the outline on the silkscreen layer.', see: 'DRC reports "Board has malformed outline" and the 3D view looks wrong.', fix: 'Check the active layer before you draw.' },
+      { what: 'Four lines whose corners almost meet.', see: 'The outline looks closed at normal zoom and is not.', fix: 'Use the rectangle tool. If you already have lines, select them and use Heal Shapes from the right-click menu.' },
+      { what: 'Packing parts tightly on the first board.', see: 'No room for the soldering iron.', fix: 'Leave 2 to 3 mm between parts with legs.' },
+    ],
+    sources: [{ title: 'PCB Editor: Board outlines, Working with footprints', url: PCB }],
+  },
+  {
+    id: 'routing', module: 'board', title: 'Route tracks and vias',
+    purpose: 'Routing replaces each ratsnest line with copper. The router watches the rules while you draw, so your job is to choose good paths.',
+    goals: ['Route a track and change layers with a via', 'Pick the router mode that suits the job', 'Know what a neat track looks like'],
+    blocks: [
+      { h: 'One track' },
+      { p: 'Pick the layer `F.Cu`, point at a pad and press [[X]]. Click to fix a corner. Click the target pad to finish, or press [[End]] and let KiCad finish the last bit. [[Backspace]] takes back the last piece, [[/]] flips the bend.' },
+      { h: 'Vias' },
+      { p: 'A **via** is a plated hole that takes a track to another layer. Press [[V]] while routing, click, and carry on in the other layer. A part with legs is already a connection between the layers, so you do not need a via next to its pad.' },
+      { h: 'Three router modes' },
+      { table: { head: ['Mode', 'What it does', 'Use it when'], rows: [
+        ['Shove', 'Pushes other tracks aside to keep the clearance', 'Most of the time'],
+        ['Walk Around', 'Goes around things and moves nothing', 'The other tracks must stay as they are'],
+        ['Highlight Collisions', 'Shows collisions and leaves the rest to you', 'You know better than the router'],
+      ] } },
+      { p: 'You find them in {Route > Interactive Router Settings…}. In Shove and Walk Around the router will not draw a track that breaks the rules.' },
+      { h: 'What good tracks look like' },
+      { ul: ['Short, with 45° bends', 'Wide for power, narrow for signals', 'On two layers: one mostly left to right, the other mostly up and down, so they rarely block each other', 'Leaving a pad in the middle of a side, not squeezed out of a corner'] },
+      { p: 'To change the width, end the track, choose the new width in the top toolbar and start again. The entry that uses the net class width keeps power tracks wide without any thought.' },
+    ],
+    steps: [
+      { do: 'Choose the front copper layer.', key: 'PgUp', see: '`F.Cu` is marked in the Appearance panel.' },
+      { do: 'Route J1 pin 1 to R1.', key: 'X', see: 'A wide red track, because `+5V` is in the class Power.' },
+      { do: 'Route R1 to D1.', key: 'X', see: 'A narrow track in the class Default.' },
+      { do: 'Leave GND open. The zone in the next lesson connects it.', see: 'One ratsnest line is left.' },
+      { do: 'Just for practice, route any track, change the layer and undo it all.', key: 'V' },
+    ],
+    mistakes: [
+      { what: 'Using [[M]] on a routed track.', see: 'The track comes loose at both ends.', fix: 'Undo it and use [[D]].' },
+      { what: 'Trying to route between two pads when the clearance does not allow it.', see: 'The track stops at the pads and goes no further.', fix: 'Go around, use the other layer, or make the track narrower if the rules allow it.' },
+      { what: 'Running a track right past a mounting hole.', see: 'DRC is happy. The metal screw head scratches through and touches the copper.', fix: 'Keep tracks out of the screw head\'s circle. A rule area can enforce it.' },
+    ],
+    sources: [{ title: 'PCB Editor: Routing tracks and vias', url: PCB }],
+  },
+  {
+    id: 'zones', module: 'board', title: 'Pour copper with zones',
+    purpose: 'A zone fills an area with copper on one net, almost always ground. It saves you from routing ground by hand and gives every current an easy way back.',
+    goals: ['Draw a ground zone and fill it', 'Explain thermal reliefs', 'Know when a fill is out of date'],
+    blocks: [
+      { h: 'An outline first, then copper' },
+      { p: 'You draw only the outline of a zone. The copper appears when you fill it with [[B]]. It flows around everything on other nets and keeps the clearance. If you move something later, the old copper stays until you fill again.' },
+      { lab: 'zone' },
+      { h: 'Drawing it' },
+      { ol: ['Press [[Ctrl+Shift+Z]] and click the first corner.', 'KiCad opens **Zone Properties**. Choose the layer `B.Cu` and the net `GND`.', 'Click the other corners. A double-click closes the outline.', 'Press [[B]].'] },
+      { h: 'Thermal reliefs' },
+      { p: 'A pad that sits in solid copper is hard to solder, because the copper carries the heat away. A **thermal relief** connects the pad with a few thin spokes. Keep it for hand soldering. A solid connection is for pads that carry a lot of current or heat.' },
+      { h: 'Overlapping zones' },
+      { p: 'If two zones overlap, the one that is higher in {Tools > Zone Manager} fills first. Copper that ends up connected to nothing is an **island**. KiCad removes islands by default.' },
+    ],
+    steps: [
+      { do: 'Draw a zone on `B.Cu` with the net `GND` around the whole board.', key: 'Ctrl+Shift+Z', see: 'An outline with hatched edges.' },
+      { do: 'Fill it.', key: 'B', see: 'Blue copper, and the last ratsnest line disappears.' },
+      { do: 'Zoom in on J1 pin 2.', see: 'Spokes between the pad and the zone.' },
+      { do: 'Move R1 a little and look at the zone, then fill again.', key: 'B', see: 'The gap in the copper follows only after the fill.' },
+    ],
+    mistakes: [
+      { what: 'Giving the zone no net.', see: 'A large piece of copper that connects to nothing.', fix: 'Open the zone\'s properties with [[E]] and choose `GND`.' },
+      { what: 'Forgetting to fill after a change.', see: 'KiCad warns before it makes outputs. If you ignore that, the board is made with the old copper.', fix: 'Press [[B]] before every DRC and every plot. The setting "Automatically refill zones" is in {Preferences > Preferences… > PCB Editor > Editing Options}.' },
+      { what: 'Cutting the ground zone in two with a long track on the same layer.', see: 'Ground currents take a long detour, which causes noise in faster circuits.', fix: 'Keep tracks on the ground layer short.' },
+    ],
+    sources: [{ title: 'PCB Editor: Working with zones', url: PCB }],
+  },
+  {
+    id: 'drc', module: 'board', title: 'Check the board with DRC',
+    purpose: 'The design rules check compares the finished layout with your rules and with the schematic. Nothing goes to the factory before it is clean.',
+    goals: ['Run DRC with the right options', 'Clear the usual reports', 'Know what DRC cannot see'],
+    blocks: [
+      { h: 'Running it' },
+      { p: 'Open {Inspect > Design Rules Checker}. Tick **Refill all zones before performing DRC** and **Test for parity between PCB and schematic**, then run it. The results come in tabs: Violations, Unconnected Items, Schematic Parity and Ignored Tests. Click a line to jump to the place.' },
+      { h: 'Try it' },
+      { lab: 'drc' },
+      { h: 'The usual reports' },
+      { table: { head: ['KiCad says', 'Default', 'Usually means'], rows: [
+        ['Missing connection between items', 'Error', 'A track was never drawn, or the zone is not filled'],
+        ['Clearance violation', 'Error', 'Two nets are too close'],
+        ['Items shorting two nets', 'Error', 'Copper of two nets touches'],
+        ['Board edge clearance violation', 'Error', 'Copper would be cut by the router bit'],
+        ['Board has malformed outline', 'Error', '`Edge.Cuts` is not closed'],
+        ['Courtyards overlap', 'Error', 'Two parts want the same space'],
+        ['Track has unconnected end', 'Warning', 'A leftover piece of track'],
+        ['Silkscreen clipped by solder mask', 'Warning', 'Text on a pad, which will not be printed'],
+        ['Missing footprint', 'Warning', 'The schematic has a part that the board does not have. Press F8.'],
+      ] } },
+      { p: 'If you wonder which rule applied, select two items and open {Inspect > Clearance Resolution}. It explains the number step by step.' },
+      { h: 'What DRC cannot see' },
+      { ul: ['A footprint that does not match the part', 'A track under a screw head', 'A connector that faces the wrong way', 'Text that you can no longer read once the part is soldered in'] },
+    ],
+    steps: [
+      { do: 'Run DRC with both options ticked.', menu: 'Inspect > Design Rules Checker', see: 'On the LED board: nothing in Violations and Unconnected Items.' },
+      { do: 'Break something on purpose, for example delete a track, and run it again.', see: 'One line under Unconnected Items.' },
+      { do: 'Undo it.', key: 'Ctrl+Z' },
+      { do: 'Print the board on paper at 1:1 and put the real parts on it.' },
+    ],
+    mistakes: [
+      { what: 'Lowering a rule to make an error disappear.', see: 'DRC is quiet, and the factory rejects the board or makes a bad one.', fix: 'Change a rule only if your board maker\'s page allows the new number.' },
+      { what: 'Running DRC only at the end.', see: 'Fifty reports at once.', fix: 'Run it after placement, after routing and after every change.' },
+      { what: 'Reading only the Violations tab.', see: 'A net is still open, in a different tab.', fix: 'Look at every tab.' },
+    ],
+    sources: [{ title: 'PCB Editor: Design rules checking', url: PCB }],
+  },
+];
+return { BOARD_LESSONS };
+})();
+
+// src/content/course.js
+const module4 = (() => {
 // The course in reading order.
 
 const { SCHEMATIC_LESSONS } = module2;
+const { BOARD_LESSONS } = module3;
 
 const MODULES = [
   { id: 'schematic', title: 'Schematic', about: 'From an empty project to a circuit that passes its checks' },
+  { id: 'board', title: 'Board', about: 'Footprints, rules, placement, copper and the final check' },
 ];
 
-const LESSONS = [...SCHEMATIC_LESSONS];
+const LESSONS = [...SCHEMATIC_LESSONS, ...BOARD_LESSONS];
 
 const lessonsOf = (module) => LESSONS.filter((l) => l.module === module);
 const lessonById = (id) => LESSONS.find((l) => l.id === id);
@@ -458,7 +672,7 @@ return { MODULES, LESSONS, lessonsOf, lessonById };
 })();
 
 // src/core/progress.js
-const module4 = (() => {
+const module5 = (() => {
 // What the reader has done, kept in this browser.
 
 const STORAGE_KEY = 'kicad-companion-1';
@@ -526,7 +740,7 @@ return { STORAGE_KEY, PASS, emptyProgress, cleanProgress, openStore, quizPassed,
 })();
 
 // src/draw/schematic.js
-const module5 = (() => {
+const module6 = (() => {
 // Schematic pieces as SVG text. 10 units are one 50 mil grid step.
 // The colours resemble the default look of the Schematic Editor.
 
@@ -597,11 +811,298 @@ const sheet = (width, height, body, title) => {
 return { INK, esc, text, line, wire, dot, looseWire, loosePin, pin, resistor, led, connector, supply, ground, flag, label, marker, sheet };
 })();
 
+// src/labs/geometry.js
+const module7 = (() => {
+// Distances between copper shapes, in millimetres.
+
+const pointToSegment = ([px, py], [ax, ay], [bx, by]) => {
+  const dx = bx - ax, dy = by - ay, length = dx * dx + dy * dy;
+  const t = length === 0 ? 0 : Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / length));
+  return Math.hypot(px - ax - t * dx, py - ay - t * dy);
+};
+
+const side = ([ax, ay], [bx, by], [px, py]) => Math.sign((bx - ax) * (py - ay) - (by - ay) * (px - ax));
+
+/** Two segments that properly cross each other, not counting a shared end. */
+const cross = (a, b, c, d) => side(a, b, c) * side(a, b, d) < 0 && side(c, d, a) * side(c, d, b) < 0;
+
+const segmentDistance = (a, b, c, d) => (cross(a, b, c, d) ? 0 : Math.min(pointToSegment(a, c, d), pointToSegment(b, c, d), pointToSegment(c, a, b), pointToSegment(d, a, b)));
+
+/** A shape is a set of segments with a radius. A square pad is its outline and knows what lies inside. */
+const roundShape = (from, to, width) => ({ lines: [[from, to]], r: width / 2 });
+const squareShape = ([x, y], size) => {
+  const h = size / 2, p = [[x - h, y - h], [x + h, y - h], [x + h, y + h], [x - h, y + h]];
+  return { lines: p.map((corner, i) => [corner, p[(i + 1) % 4]]), r: 0, holds: ([px, py]) => Math.abs(px - x) <= h && Math.abs(py - y) <= h };
+};
+
+const inside = (s, t) => Boolean(s.holds) && t.lines.some(([a, b]) => s.holds(a) || s.holds(b));
+
+/** Free space between two shapes. Zero or less means that they touch. */
+function gap(s, t) {
+  const apart = inside(s, t) || inside(t, s) ? 0 : Math.min(...s.lines.flatMap(([a, b]) => t.lines.map(([c, d]) => segmentDistance(a, b, c, d))));
+  return apart - s.r - t.r;
+}
+return { cross, segmentDistance, roundShape, squareShape, gap };
+})();
+
+// src/labs/board.js
+const module8 = (() => {
+// The LED board as numbers: 40 x 25 mm, two copper layers. All sizes in mm.
+// Pad positions follow the footprints named in the first-board walkthrough.
+
+const { gap, roundShape, squareShape } = module7;
+
+const RULES = { clearance: 0.2, trackWidth: 0.2, edge: 0.5, hole: 0.3, annular: 0.1 };
+const HEAD = 6; // width of an M3 screw head
+
+const pad = (ref, num, net, x, y, size, drill, square = false) => ({ ref, num, net, x, y, size, drill, square });
+
+/** The two places for a part's pads: as drawn, or turned by 180 degrees. */
+const pair = (ref, x, y, pitch, size, drill, nets, turned) => {
+  const first = turned ? x + pitch : x, second = turned ? x : x + pitch;
+  return [pad(ref, 1, nets[0], first, y, size, drill, ref === 'D1'), pad(ref, 2, nets[1], second, y, size, drill)];
+};
+
+function ledPads({ r1Turned = false, d1Turned = true, r1Low = 0 } = {}) {
+  return [
+    pad('J1', 1, '+5V', 4, 11, 1.7, 1, true), pad('J1', 2, 'GND', 4, 13.54, 1.7, 1),
+    ...pair('R1', 11, 11 + r1Low, 10.16, 1.6, 0.8, ['+5V', 'LED_A'], r1Turned),
+    ...pair('D1', 27.5, 11, 2.54, 1.8, 0.9, ['GND', 'LED_A'], d1Turned),
+  ];
+}
+
+const HOLES = [{ ref: 'H1', x: 4, y: 4, drill: 3.2 }, { ref: 'H2', x: 36, y: 21, drill: 3.2 }];
+const POWER = { net: '+5V', layer: 'F.Cu', width: 0.8, points: [[4, 11], [11, 11]] };
+const LED_A = { net: 'LED_A', layer: 'F.Cu', width: 0.25, points: [[21.16, 11], [27.5, 11]] };
+
+const BOARD_FAULTS = [
+  { id: 'near', name: 'Power track squeezed past pin 2 of J1' },
+  { id: 'missing', name: 'No track from R1 to D1' },
+  { id: 'thin', name: 'LED track only 0.1 mm wide' },
+  { id: 'edge', name: 'LED track along the board edge' },
+  { id: 'outline', name: 'Gap in the board outline' },
+  { id: 'silk', name: 'Reference R1 printed on a pad' },
+  { id: 'screw', name: 'Power track under a screw head' },
+];
+
+function ledBoard(faults = new Set()) {
+  const power = { ...POWER }, led = { ...LED_A };
+  if (faults.has('near')) power.points = [[4, 11], [5.4, 12.2], [5.4, 14], [8, 14], [11, 11]];
+  if (faults.has('screw')) power.points = [[4, 11], [6.6, 8.4], [6.6, 4], [11, 8.4], [11, 11]];
+  if (faults.has('thin')) led.width = 0.1;
+  if (faults.has('edge')) led.points = [[21.16, 11], [21.16, 0.4], [27.5, 0.4], [27.5, 11]];
+  return {
+    size: [40, 25], outlineGap: faults.has('outline'), pads: ledPads(), holes: HOLES,
+    tracks: [power, ...(faults.has('missing') ? [] : [led])],
+    zone: { net: 'GND', layer: 'B.Cu', inset: 0.5, clearance: 0.5 },
+    names: [{ words: 'J1', x: 8, y: 14.8 }, { words: 'R1', x: faults.has('silk') ? 11 : 16.1, y: faults.has('silk') ? 11.5 : 8.6 }, { words: 'D1', x: 28.8, y: 16.2 }, { words: '5V', x: 7.6, y: 10 }],
+  };
+}
+
+const padShape = (p) => (p.square ? squareShape([p.x, p.y], p.size) : roundShape([p.x, p.y], [p.x, p.y], p.size));
+const pieces = (track) => track.points.slice(1).map((to, i) => roundShape(track.points[i], to, track.width));
+const name = (p) => `${p.ref} pad ${p.num}`;
+const mm = (n) => `${Math.max(0, n).toFixed(2)} mm`;
+
+/** Smallest free space between a track and a pad. */
+const trackToPad = (track, p) => Math.min(...pieces(track).map((s) => gap(s, padShape(p))));
+
+/** Pads that belong to one net but are in separate groups. */
+function openNets(board) {
+  return [...new Set(board.pads.map((p) => p.net))].filter((net) => {
+    const pads = board.pads.filter((p) => p.net === net), tracks = board.tracks.filter((t) => t.net === net);
+    if (board.zone?.net === net) return false; // every pad here goes through the board, so the zone reaches it
+    const reached = new Set([pads[0]]);
+    for (let grew = true; grew;) {
+      grew = false;
+      for (const t of tracks) {
+        const touching = pads.filter((p) => trackToPad(t, p) <= 0);
+        if (touching.some((p) => reached.has(p))) for (const p of touching) if (!reached.has(p)) { reached.add(p); grew = true; }
+      }
+    }
+    return reached.size < pads.length;
+  });
+}
+
+/** A small design rules check for this board. Not KiCad's. */
+function checkBoard(board, rules = RULES) {
+  const found = [], [w, h] = board.size;
+  const add = (severity, title, where, at) => found.push({ severity, title, where, at });
+  if (board.outlineGap) add('error', 'Board has malformed outline', 'the outline is not closed', [40, 8]);
+  board.tracks.forEach((t, i) => {
+    if (t.width < rules.trackWidth) add('error', 'Track width', `${t.net}: ${mm(t.width)}, smallest allowed ${mm(rules.trackWidth)}`, t.points[1]);
+    const toEdge = Math.min(...t.points.flatMap(([x, y]) => [x, y, w - x, h - y])) - t.width / 2;
+    if (toEdge < rules.edge) add('error', 'Board edge clearance violation', `${t.net}: ${mm(toEdge)} from the edge, smallest allowed ${mm(rules.edge)}`, t.points[1]);
+    for (const p of board.pads) {
+      const free = trackToPad(t, p);
+      if (p.net !== t.net && free < rules.clearance) add('error', free <= 0 ? 'Items shorting two nets' : 'Clearance violation', `${t.net} track and ${name(p)}: ${mm(free)}, smallest allowed ${mm(rules.clearance)}`, [p.x, p.y]);
+    }
+    for (const other of board.tracks.slice(i + 1)) {
+      if (other.net === t.net || other.layer !== t.layer) continue;
+      const free = Math.min(...pieces(t).flatMap((s) => pieces(other).map((q) => gap(s, q))));
+      if (free < rules.clearance) add('error', free <= 0 ? 'Tracks crossing' : 'Clearance violation', `${t.net} and ${other.net}: ${mm(free)}`, other.points[0]);
+    }
+  });
+  board.pads.forEach((p, i) => {
+    if ((p.size - p.drill) / 2 < rules.annular) add('error', 'Annular width', name(p), [p.x, p.y]);
+    if (p.drill < rules.hole) add('error', 'Hole size out of range', name(p), [p.x, p.y]);
+    if (Math.min(p.x, p.y, w - p.x, h - p.y) - p.size / 2 < rules.edge) add('error', 'Board edge clearance violation', name(p), [p.x, p.y]);
+    for (const q of board.pads.slice(i + 1)) if (p.net !== q.net && gap(padShape(p), padShape(q)) < rules.clearance) add('error', 'Clearance violation', `${name(p)} and ${name(q)}`, [p.x, p.y]);
+    for (const n of board.names) if (Math.abs(n.x - p.x) < 1 && Math.abs(n.y - 0.5 - p.y) < 0.6) add('warning', 'Silkscreen clipped by solder mask', `the text ${n.words} on ${name(p)}`, [p.x, p.y]);
+  });
+  for (const net of openNets(board)) { const p = board.pads.find((q) => q.net === net); add('error', 'Missing connection between items', `net ${net}`, [p.x, p.y]); }
+  return found;
+}
+
+/** Copper that a screw head can touch. The rules check has no idea of screws. */
+const underScrews = (board) => board.tracks.filter((t) => board.holes.some((hole) => pieces(t).some((s) => gap(s, roundShape([hole.x, hole.y], [hole.x, hole.y], HEAD)) < 0))).map((t) => t.net);
+
+/** Shortest lines that join the pads of each net, as the ratsnest does. */
+function ratsnest(pads) {
+  const lines = [];
+  for (const net of new Set(pads.map((p) => p.net))) {
+    const rest = pads.filter((p) => p.net === net), joined = [rest.shift()];
+    while (rest.length) {
+      const best = joined.flatMap((a) => rest.map((b) => ({ a, b, length: Math.hypot(a.x - b.x, a.y - b.y) }))).sort((x, y) => x.length - y.length)[0];
+      joined.push(...rest.splice(rest.indexOf(best.b), 1));
+      lines.push({ net, from: [best.a.x, best.a.y], to: [best.b.x, best.b.y], length: best.length });
+    }
+  }
+  return lines;
+}
+return { RULES, HEAD, ledPads, HOLES, BOARD_FAULTS, ledBoard, trackToPad, checkBoard, underScrews, ratsnest };
+})();
+
+// src/draw/board.js
+const module9 = (() => {
+// The LED board as a picture. 10 units are 1 mm.
+// The colours resemble the default look of the PCB Editor.
+
+const { esc } = module6;
+const { HEAD } = module8;
+
+const LAYER = { 'F.Cu': '#c83434', 'B.Cu': '#4d7fc4', 'F.Silkscreen': '#f2eda1', 'F.Mask': '#d864ff', 'B.Mask': '#02ffee', 'Edge.Cuts': '#d0d2cd', drill: '#ececec', ground: '#001023', pad: '#c2a14a', court: '#ff26e2', rats: '#a8d8ff' };
+
+const S = 10;
+const u = (mm) => Math.round(mm * S * 100) / 100;
+const words = (x, y, content, { fill = '#fff', size = 11, anchor = 'middle', weight = 400 } = {}) => `<text x="${u(x)}" y="${u(y)}" font-size="${size}" fill="${fill}" text-anchor="${anchor}" font-weight="${weight}" font-family="Segoe UI, Helvetica, Arial, sans-serif">${esc(content)}</text>`;
+const copper = (points, width, colour, extra = '') => `<polyline points="${points.map(([x, y]) => `${u(x)},${u(y)}`).join(' ')}" fill="none" stroke="${colour}" stroke-width="${u(width)}" stroke-linecap="round" stroke-linejoin="round" ${extra}/>`;
+const disc = (x, y, d, fill, extra = '') => `<circle cx="${u(x)}" cy="${u(y)}" r="${u(d / 2)}" fill="${fill}" ${extra}/>`;
+const block = (x, y, w, h, fill, extra = '') => `<rect x="${u(x)}" y="${u(y)}" width="${u(w)}" height="${u(h)}" fill="${fill}" ${extra}/>`;
+const outline = (colour, width = 1.5) => `stroke="${colour}" stroke-width="${width}"`;
+
+const land = (p, grow, fill) => (p.square ? block(p.x - p.size / 2 - grow, p.y - p.size / 2 - grow, p.size + 2 * grow, p.size + 2 * grow, fill) : disc(p.x, p.y, p.size + 2 * grow, fill));
+
+/** Body outlines printed on the board. */
+const bodies = () => {
+  const c = outline(LAYER['F.Silkscreen']);
+  return [block(2.7, 9.7, 2.6, 5.2, 'none', c), block(12.9, 9.8, 6.3, 2.4, 'none', c), copper([[12, 11], [12.9, 11]], 0.12, LAYER['F.Silkscreen']), copper([[19.2, 11], [20.1, 11]], 0.12, LAYER['F.Silkscreen']),
+    `<path d="M${u(31.33)} ${u(9.43)} A30 30 0 1 0 ${u(31.33)} ${u(12.57)} Z" fill="none" ${c}/>`].join('');
+};
+
+const zoneFill = (board) => {
+  const { inset, clearance } = board.zone, [w, h] = board.size, colour = LAYER['B.Cu'];
+  const own = board.pads.filter((p) => p.net === board.zone.net), others = board.pads.filter((p) => p.net !== board.zone.net);
+  return [block(inset, inset, w - 2 * inset, h - 2 * inset, colour),
+    ...own.map((p) => land(p, clearance, LAYER.ground) + copper([[p.x - 1.7, p.y], [p.x + 1.7, p.y]], 0.5, colour) + copper([[p.x, p.y - 1.7], [p.x, p.y + 1.7]], 0.5, colour)),
+    ...others.map((p) => land(p, clearance, LAYER.ground)), ...board.holes.map((o) => disc(o.x, o.y, o.drill + 2 * clearance, LAYER.ground)),
+  ].join('');
+};
+
+const cuts = (board) => {
+  const [w, h] = board.size, colour = LAYER['Edge.Cuts'];
+  return board.outlineGap ? copper([[w, 9], [w, h], [0, h], [0, 0], [w, 0], [w, 7]], 0.15, colour) : block(0, 0, w, h, 'none', outline(colour));
+};
+
+/** Everything that belongs to one layer or file. */
+const LAYERS = {
+  'B.Cu': (b) => zoneFill(b) + b.pads.map((p) => land(p, 0, LAYER['B.Cu'])).join(''),
+  'B.Mask': (b) => [...b.pads.map((p) => land(p, 0.05, LAYER['B.Mask'])), ...b.holes.map((o) => disc(o.x, o.y, o.drill, LAYER['B.Mask']))].join(''),
+  'F.Cu': (b) => b.tracks.map((t) => copper(t.points, t.width, LAYER['F.Cu'])).join('') + b.pads.map((p) => land(p, 0, LAYER['F.Cu'])).join(''),
+  'F.Mask': (b) => [...b.pads.map((p) => land(p, 0.05, LAYER['F.Mask'])), ...b.holes.map((o) => disc(o.x, o.y, o.drill, LAYER['F.Mask']))].join(''),
+  'F.Silkscreen': (b) => bodies() + b.names.map((n) => words(n.x, n.y, n.words, { fill: LAYER['F.Silkscreen'], size: 13 })).join(''),
+  'Edge.Cuts': cuts,
+  drill: (b) => [...b.pads, ...b.holes].map((o) => disc(o.x, o.y, o.drill, LAYER.drill)).join(''),
+};
+const LAYER_ORDER = Object.keys(LAYERS);
+
+const canvas = (w, h, body, title, margin = 2) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${u(w + 2 * margin)} ${u(h + 2 * margin)}" role="img" aria-label="${esc(title)}"><rect width="${u(w + 2 * margin)}" height="${u(h + 2 * margin)}" fill="${LAYER.ground}"/><g transform="translate(${u(margin)} ${u(margin)})">${body}</g></svg>`;
+
+/** Only the layers asked for, as the Gerber Viewer would show them. */
+const layersPicture = (board, shown) => canvas(...board.size, LAYER_ORDER.filter((l) => shown.has(l)).map((l) => LAYERS[l](board)).join(''), shown.size ? `Layers shown: ${[...shown].join(', ')}` : 'All layers hidden');
+
+/** The board as in the PCB Editor, with violation markers and, if asked, the reach of the screw heads. */
+function boardPicture(board, { markers = [], heads = false, zone = true } = {}) {
+  const parts = ['F.Cu', 'F.Silkscreen', 'Edge.Cuts'].map((l) => LAYERS[l](board));
+  return canvas(...board.size, [
+    zone ? `<g opacity="0.55">${zoneFill(board)}</g>` : '', parts[0],
+    ...board.pads.map((p) => land(p, 0, LAYER.pad) + disc(p.x, p.y, p.drill, LAYER.ground)), ...board.holes.map((o) => disc(o.x, o.y, o.drill, LAYER.ground, outline(LAYER.pad))),
+    parts[1], parts[2],
+    ...board.pads.map((p) => words(p.x, p.y + 0.35, p.num, { size: 9, weight: 600 })),
+    heads ? board.holes.map((o) => disc(o.x, o.y, HEAD, 'rgba(255,255,255,0.12)', `stroke="#fff" stroke-width="1.2" stroke-dasharray="4 3"`)).join('') : '',
+    ...markers.map((m) => `<path d="M${u(m.at[0])} ${u(m.at[1])} l5 -19 l4.5 6.5 l11 -9 l3.5 4 l-11 9 l6 4.5 Z" fill="${m.severity === 'error' ? '#ff4d4d' : '#ffd23d'}" stroke="#001023" stroke-width="1"/>`),
+  ].join(''), `LED board, ${markers.length} markers`);
+}
+
+/** Parts before routing: pads and the lines that still have to become tracks. */
+function placementPicture(pads, lines) {
+  const by = (ref) => pads.filter((p) => p.ref === ref);
+  const box = (ref, grow) => { const [a, b] = by(ref), x = Math.min(a.x, b.x), y = Math.min(a.y, b.y); return block(x - grow, y - grow, Math.abs(a.x - b.x) + 2 * grow, Math.abs(a.y - b.y) + 2 * grow, 'none', outline(LAYER.court, 1.2)); };
+  return canvas(34, 17, [
+    ...pads.map((p) => land(p, 0, LAYER.pad) + words(p.x, p.y + 0.35, p.num, { size: 9, weight: 600, fill: '#001023' })), box('J1', 1.6), box('R1', 1.4), box('D1', 2),
+    words(4, 8.2, 'J1', { fill: LAYER['F.Silkscreen'], size: 13 }), words(16.1, by('R1')[0].y - 2, 'R1', { fill: LAYER['F.Silkscreen'], size: 13 }), words(28.8, 8.2, 'D1', { fill: LAYER['F.Silkscreen'], size: 13 }),
+    ...lines.map((l) => copper([l.from, l.to], 0.12, LAYER.rats)),
+  ].join(''), 'J1, R1 and D1 with the ratsnest between their pads', 1).replace('translate(10 10)', 'translate(10 -30)');
+}
+
+/** Two tracks, magnified. All sizes in mm. */
+function clearancePicture({ gap, need, width = 0.25 }) {
+  const scale = 100, mid = 130, colour = gap < need ? '#ff4d4d' : '#7fd6a4';
+  const top = mid - (gap / 2) * scale, low = mid + (gap / 2) * scale;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 420 260" role="img" aria-label="Two tracks ${gap.toFixed(2)} mm apart, ${need.toFixed(2)} mm needed"><rect width="420" height="260" fill="${LAYER.ground}"/>
+<rect x="0" y="${top - width * scale}" width="420" height="${width * scale}" fill="${LAYER['F.Cu']}"/><rect x="0" y="${low}" width="420" height="${width * scale}" fill="${LAYER['F.Cu']}"/>
+<rect x="0" y="${top}" width="420" height="${need * scale}" fill="${colour}" opacity="0.28"/><line x1="0" x2="420" y1="${top + need * scale}" y2="${top + need * scale}" stroke="${colour}" stroke-width="1.5" stroke-dasharray="6 4"/>
+<text x="12" y="${top - width * scale - 8}" font-size="13" fill="#fff" font-family="Segoe UI, Helvetica, Arial, sans-serif">Track on net +5V</text><text x="12" y="${low + width * scale + 18}" font-size="13" fill="#fff" font-family="Segoe UI, Helvetica, Arial, sans-serif">Track on net LED_A</text>
+<text x="408" y="${top - width * scale - 8}" font-size="13" text-anchor="end" fill="${colour}" font-family="Segoe UI, Helvetica, Arial, sans-serif">shaded: the clearance that applies</text></svg>`;
+}
+
+/** A zone that was filled when the +5V pad stood at `filledAt`; the pad is now at `padAt`. */
+function zonePicture({ padAt, filledAt, relief, connected }) {
+  const c = LAYER['B.Cu'], g = LAYER.ground, y = 5.5, gnd = 24;
+  const joined = connected && filledAt !== null;
+  return canvas(30, 11, [
+    block(0, 0, 30, 11, 'none', outline(LAYER['Edge.Cuts'])),
+    filledAt === null ? block(0.8, 0.8, 28.4, 9.4, 'none', `${outline(c)} stroke-dasharray="6 4"`) : block(0.8, 0.8, 28.4, 9.4, c, 'opacity="0.8"') + disc(filledAt, y, 3, g) + (joined && !relief ? '' : disc(gnd, y, 3, g)),
+    joined && relief ? copper([[gnd - 1.6, y], [gnd + 1.6, y]], 0.5, c) + copper([[gnd, y - 1.6], [gnd, y + 1.6]], 0.5, c) : '',
+    ...[[padAt, '+5V'], [gnd, 'GND']].map(([x, net]) => disc(x, y, 1.9, LAYER.pad) + disc(x, y, 0.9, g) + words(x, y - 2, net, { size: 12, weight: 600 })),
+  ].join(''), filledAt === null ? 'A zone outline without copper' : 'A filled zone around two pads', 0.5);
+}
+
+/** What the parts of a footprint are for. */
+function footprintPicture() {
+  const note = (x, y, tx, ty, name, does, colour) => `${copper([[x, y], [tx, ty - 0.4]], 0.08, '#8fa3bd')}${words(tx + 0.3, ty, name, { anchor: 'start', fill: colour, size: 13, weight: 600 })}${words(tx + 0.3, ty + 1.5, does, { anchor: 'start', size: 11 })}`;
+  const k = 2.4, X = 9, Y = 11; // drawn 2.4 times larger
+  return canvas(42, 22, [
+    block(X - 3.3 * k, Y - 3.3 * k, 6.6 * k, 6.6 * k, 'none', outline(LAYER.court)),
+    `<path d="M${u(X - 2.56 * k)} ${u(Y - 1.57 * k)} A${u(3 * k)} ${u(3 * k)} 0 1 1 ${u(X - 2.56 * k)} ${u(Y + 1.57 * k)} Z" fill="none" ${outline(LAYER['F.Silkscreen'], 2)}/>`,
+    block(X - 1.27 * k - 0.9 * k, Y - 0.9 * k, 1.8 * k, 1.8 * k, LAYER.pad), disc(X - 1.27 * k, Y, 0.9 * k, LAYER.ground), disc(X + 1.27 * k, Y, 1.8 * k, LAYER.pad), disc(X + 1.27 * k, Y, 0.9 * k, LAYER.ground),
+    words(X - 1.27 * k, Y - 3.1, '1', { size: 14, weight: 600 }), words(X + 1.27 * k, Y - 3.1, '2', { size: 14, weight: 600 }),
+    note(X + 2.6 * k, Y - 1.5 * k, 21, 3.4, 'Silkscreen', 'the outline printed on the board', LAYER['F.Silkscreen']),
+    note(X + 1.8 * k, Y - 0.4 * k, 21, 8, 'Pad 2', 'the number joins it to pin 2 of the symbol', LAYER.pad),
+    note(X + 1.27 * k, Y, 21, 12.6, 'Hole', 'a little wider than the leg of the part', '#fff'),
+    note(X + 3.3 * k, Y + 2.6 * k, 21, 17.2, 'Courtyard', 'space that no other part may enter', LAYER.court),
+  ].join(''), 'Footprint of a 5 mm LED with its pads, hole, silkscreen and courtyard', 1);
+}
+return { LAYER, words, copper, disc, block, LAYER_ORDER, canvas, layersPicture, boardPicture, placementPicture, clearancePicture, zonePicture, footprintPicture };
+})();
+
 // src/draw/figures.js
-const module6 = (() => {
+const module10 = (() => {
 // The still pictures in the lessons. Each entry: the SVG and a caption.
 
-const { INK, sheet, text, wire, dot, resistor, led, connector, supply, ground, flag, label, line, pin, loosePin, looseWire } = module5;
+const { boardPicture, footprintPicture } = module9;
+const { ledBoard } = module8;
+const { INK, sheet, text, wire, dot, resistor, led, connector, supply, ground, flag, label, line, pin, loosePin, looseWire } = module6;
 
 /** The LED circuit. Used by the lessons and by the first board. */
 function ledCircuit({ flags = true, title = 'LED circuit: header J1, resistor R1, LED D1' } = {}) {
@@ -659,6 +1160,8 @@ function pwrflag() {
 }
 
 const FIGURES = {
+  footprint: { svg: footprintPicture, caption: 'The footprint of a 5 mm LED. Pad 1 is square and is the cathode.' },
+  board: { svg: () => boardPicture(ledBoard()), caption: 'The finished LED board. Red is copper on the front, blue the ground zone on the back.' },
   workflow: { svg: workflow, caption: 'Read it row by row. Green steps are checks.' },
   symbols: { svg: symbols, caption: 'Open pins carry a small circle until something is connected.' },
   labels: { svg: labels, caption: 'Labels connect by name.' },
@@ -669,7 +1172,7 @@ return { ledCircuit, FIGURES };
 })();
 
 // src/labs/connect.js
-const module7 = (() => {
+const module11 = (() => {
 // What KiCad counts as connected, on a small drawing.
 // Rules from the manual: wires and pins join where their ends coincide exactly,
 // and a junction joins every wire that passes through it. A crossing joins nothing.
@@ -708,7 +1211,7 @@ return { onSegment, connect };
 })();
 
 // src/labs/erc.js
-const module8 = (() => {
+const module12 = (() => {
 // A small electrical rules check for the exercise in the ERC lesson.
 // It follows the rules and default severities in the manual's list of ERC checks.
 // It is not KiCad's checker and knows only the rules below.
@@ -785,11 +1288,34 @@ function ledNetlist(faults) {
 return { checkErc, FAULTS, ledNetlist };
 })();
 
+// src/labs/calculators.js
+const module13 = (() => {
+// Numbers behind a track: how wide, how hot, how much voltage it loses.
+
+const MIL = 0.0254; // mm
+const OUNCE = 0.0348; // mm of copper for 1 oz per square foot
+const RHO = 1.72e-5; // ohm mm, copper at 20 degrees C
+
+/** Track width in mm after IPC-2221: I = k * dT^0.44 * A^0.725, A in square mils. */
+function trackWidth({ amps, rise, ounces = 1, inner = false }) {
+  const k = inner ? 0.024 : 0.048;
+  const squareMils = (amps / (k * rise ** 0.44)) ** (1 / 0.725);
+  return (squareMils * MIL * MIL) / (ounces * OUNCE);
+}
+
+/** Resistance in ohm of a track, all sizes in mm. */
+const trackResistance = ({ width, length, ounces = 1 }) => (RHO * length) / (width * ounces * OUNCE);
+
+/** The rule that applies between two items: the board minimum can only be raised. */
+const neededClearance = (boardMinimum, ...classes) => Math.max(boardMinimum, ...classes);
+return { trackWidth, trackResistance, neededClearance };
+})();
+
 // src/draw/lab-pictures.js
-const module9 = (() => {
+const module14 = (() => {
 // Pictures for the exercises that change with the reader's choices.
 
-const { INK, sheet, text, wire, dot, resistor, led, connector, supply, ground, flag, label, marker, line, pin, loosePin, looseWire } = module5;
+const { INK, sheet, text, wire, dot, resistor, led, connector, supply, ground, flag, label, marker, line, pin, loosePin, looseWire } = module6;
 
 const NET_COLOURS = ['#1f6fd0', '#c2410c', '#6d28d9', '#0f766e'];
 
@@ -832,13 +1358,16 @@ return { junctionPicture, ercPicture };
 })();
 
 // src/app/labs.js
-const module10 = (() => {
+const module15 = (() => {
 // The exercises inside the lessons.
 
 const { el, drawing, rich } = module1;
-const { connect } = module7;
-const { checkErc, ledNetlist, FAULTS } = module8;
-const { junctionPicture, ercPicture } = module9;
+const { connect } = module11;
+const { checkErc, ledNetlist, FAULTS } = module12;
+const { BOARD_FAULTS, checkBoard, ledBoard, ledPads, ratsnest, underScrews } = module8;
+const { neededClearance, trackResistance, trackWidth } = module13;
+const { boardPicture, clearancePicture, placementPicture, zonePicture } = module9;
+const { junctionPicture, ercPicture } = module14;
 
 const lab = (title, intro, ...parts) => el('section', { class: 'lab' }, el('p', { class: 'lab-title' }, title), el('p', {}, ...rich(intro)), ...parts);
 
@@ -888,24 +1417,120 @@ function ercLab() {
     el('p', { class: 'small' }, 'This is a small checker written for this page. It follows the rules in the KiCad manual but is not KiCad\'s own.'));
 }
 
-const LABS = { junction: junctionLab, erc: ercLab };
+/** A slider that shows its value. */
+function dial(label, { min, max, step, value, unit, digits = 2 }, oninput) {
+  const out = el('output', {}, `${value.toFixed(digits)} ${unit}`);
+  const input = el('input', { type: 'range', min: `${min}`, max: `${max}`, step: `${step}`, value: `${value}`, 'aria-label': label, oninput: () => { const v = Number(input.value); out.textContent = `${v.toFixed(digits)} ${unit}`; oninput(v); } });
+  return el('label', { class: 'dial' }, el('span', {}, label), input, out);
+}
+
+function clearanceLab() {
+  const v = { board: 0.2, netClass: 0.1, gap: 0.15 };
+  const picture = el('div'), says = el('p', { class: 'says', role: 'status' });
+  const draw = () => {
+    const need = neededClearance(v.board, v.netClass);
+    picture.replaceChildren(drawing(clearancePicture({ gap: v.gap, need })));
+    const winner = v.board === v.netClass ? 'both agree' : v.board > v.netClass ? 'the board minimum wins' : 'the net class wins';
+    says.textContent = `Needed: ${need.toFixed(2)} mm, ${winner}. ${v.gap + 1e-9 < need ? 'This is a clearance violation.' : 'This is allowed.'}`;
+  };
+  const set = (key) => (x) => { v[key] = x; draw(); };
+  draw();
+  return lab('Exercise: which clearance counts?', 'Set the two rules and the real gap between the tracks. The larger rule always applies.', picture, says,
+    dial('Board minimum clearance', { min: 0.1, max: 0.5, step: 0.05, value: v.board, unit: 'mm' }, set('board')), dial('Net class clearance', { min: 0.1, max: 0.5, step: 0.05, value: v.netClass, unit: 'mm' }, set('netClass')), dial('Real gap', { min: 0.05, max: 0.6, step: 0.05, value: v.gap, unit: 'mm' }, set('gap')));
+}
+
+function widthLab() {
+  const v = { amps: 1, rise: 10, ounces: 1, inner: false };
+  const says = el('p', { class: 'says', role: 'status' }), more = el('p');
+  const draw = () => {
+    const width = trackWidth(v), milliohm = trackResistance({ width, length: 100, ounces: v.ounces }) * 1000;
+    says.textContent = `At least ${width.toFixed(2)} mm wide`;
+    more.textContent = `A track of that width and 100 mm length has about ${milliohm.toFixed(0)} mΩ and loses about ${(milliohm * v.amps).toFixed(0)} mV at ${v.amps.toFixed(1)} A.`;
+  };
+  const set = (key) => (x) => { v[key] = x; draw(); };
+  draw();
+  return lab('Calculator: track width', 'For steady current. Real boards also differ in cooling, so take the next comfortable width above the result.',
+    dial('Current', { min: 0.1, max: 5, step: 0.1, value: v.amps, unit: 'A', digits: 1 }, set('amps')), dial('Allowed warming', { min: 5, max: 40, step: 5, value: v.rise, unit: '°C', digits: 0 }, set('rise')),
+    el('div', { class: 'row' }, tick('Thick copper (2 oz, 70 µm)', (on) => set('ounces')(on ? 2 : 1)), tick('Inner layer', set('inner'))), says, more);
+}
+
+function placementLab() {
+  const turned = { r1Turned: true, d1Turned: false };
+  const picture = el('div'), says = el('p', { class: 'says', role: 'status' });
+  const draw = () => {
+    const pads = ledPads(turned), lines = ratsnest(pads);
+    const signals = lines.filter((l) => l.net !== 'GND').reduce((sum, l) => sum + l.length, 0);
+    picture.replaceChildren(drawing(placementPicture(pads, lines)));
+    const best = !turned.r1Turned && turned.d1Turned;
+    says.textContent = `Tracks to draw: ${signals.toFixed(1)} mm.${best ? ' This is the shortest arrangement, and nothing is in the way.' : ' You can do better.'}`;
+  };
+  const turn = (part, key) => el('button', { class: 'plain', type: 'button', onclick: () => { turned[key] = !turned[key]; draw(); } }, `Turn ${part}`);
+  draw();
+  return lab('Exercise: untangle the ratsnest', 'Turn R1 and D1 by 180° until the two signal connections are as short as possible. The long line is ground, and a zone will take care of it.', picture, says, el('div', { class: 'row' }, turn('R1', 'r1Turned'), turn('D1', 'd1Turned')));
+}
+
+function zoneLab() {
+  const v = { padAt: 6, filledAt: null, relief: true, connected: true, filledConnected: true, filledRelief: true };
+  const picture = el('div'), says = el('p', { class: 'says', role: 'status' });
+  const draw = () => {
+    picture.replaceChildren(drawing(zonePicture({ padAt: v.padAt, filledAt: v.filledAt, relief: v.filledRelief, connected: v.filledConnected })));
+    const stale = v.filledAt !== null && (v.padAt !== v.filledAt || v.relief !== v.filledRelief || v.connected !== v.filledConnected);
+    says.textContent = v.filledAt === null ? 'There is only an outline. Fill the zone.'
+      : Math.abs(v.padAt - v.filledAt) > 0.25 ? 'The fill is out of date. The copper is now too close to the +5V pad, or touches it.'
+        : stale ? 'The fill is out of date. It still shows the old settings.'
+          : !v.connected ? 'The zone has no net, so it stays away from both pads and connects nothing.'
+            : v.relief ? 'Four spokes connect GND. This is easy to solder.' : 'GND sits in solid copper. It carries more current and is harder to solder.';
+  };
+  const set = (key) => (x) => { v[key] = x; draw(); };
+  draw();
+  return lab('Exercise: fill, move, fill again', 'Fill the zone, then move the +5V pad and watch what the copper does.', picture, says,
+    el('button', { type: 'button', onclick: () => { Object.assign(v, { filledAt: v.padAt, filledRelief: v.relief, filledConnected: v.connected }); draw(); } }, 'Fill the zone (B)'),
+    dial('Place of the +5V pad', { min: 3, max: 18, step: 1, value: v.padAt, unit: 'mm', digits: 0 }, set('padAt')),
+    el('div', { class: 'row' }, tick('Thermal relief', set('relief'), true), tick('Zone has the net GND', set('connected'), true)));
+}
+
+function drcLab() {
+  const faults = new Set(['near', 'missing']);
+  const picture = el('div'), list = el('ul', { class: 'violations' }), says = el('p', { class: 'says', role: 'status' }), boxes = new Map();
+  const conflicts = { near: 'screw', screw: 'near', missing: ['thin', 'edge'], thin: 'missing', edge: 'missing' };
+  let heads = false;
+  const draw = () => {
+    const board = ledBoard(faults), found = checkBoard(board), pressed = underScrews(board);
+    picture.replaceChildren(drawing(boardPicture(board, { markers: found, heads })));
+    list.replaceChildren(...found.map((v) => el('li', { class: v.severity }, el('b', {}, v.severity === 'error' ? 'Error' : 'Warning'), ` ${v.title} (${v.where})`)));
+    says.textContent = found.length ? `${found.length} ${found.length === 1 ? 'report' : 'reports'}` : pressed.length ? 'No reports. But a screw head would press on the +5V track, and the check cannot know that.' : 'No reports. This board can be made.';
+  };
+  const set = (id, on) => {
+    if (on) faults.add(id); else faults.delete(id);
+    if (on) for (const other of [conflicts[id] ?? []].flat()) if (faults.delete(other)) boxes.get(other).checked = false; // both change the same track
+    draw();
+  };
+  const choices = BOARD_FAULTS.map(({ id, name }) => { const t = tick(name, (on) => set(id, on), faults.has(id)); boxes.set(id, t.querySelector('input')); return t; });
+  draw();
+  return lab('Exercise: break the board', 'Tick a fault, read the report and find it in the picture. Then clear everything.', picture,
+    tick('Show how far the screw heads reach', (on) => { heads = on; draw(); }), el('fieldset', { class: 'faults' }, el('legend', {}, 'Faults'), ...choices), says, list,
+    el('p', { class: 'small' }, 'This check measures the drawing above with a small program written for this page. It is not KiCad\'s DRC and knows fewer rules.'));
+}
+
+const LABS = { junction: junctionLab, erc: ercLab, clearance: clearanceLab, width: widthLab, placement: placementLab, zone: zoneLab, drc: drcLab };
 return { lab, tick, LABS };
 })();
 
 // src/app/lesson-view.js
-const module11 = (() => {
+const module16 = (() => {
 // One lesson as a page.
 
 const { el, rich, drawing, keycaps, menu } = module1;
-const { FIGURES } = module6;
-const { LABS } = module10;
-const { LESSONS, MODULES } = module3;
+const { FIGURES } = module10;
+const { LABS } = module15;
+const { LESSONS, MODULES } = module4;
 
 function block(b) {
   if (b.h) return el('h2', {}, b.h);
   if (b.p) return el('p', {}, ...rich(b.p));
   if (b.warn) return el('p', { class: 'warn' }, ...rich(b.warn));
   if (b.ul) return el('ul', {}, ...b.ul.map((x) => el('li', {}, ...rich(x))));
+  if (b.ol) return el('ol', {}, ...b.ol.map((x) => el('li', {}, ...rich(x))));
   if (b.table) return tableOf(b.table);
   if (b.fig) return figure(b.fig);
   if (b.lab) return LABS[b.lab]();
@@ -960,13 +1585,13 @@ return { tableOf, figure, stepList, lessonView };
 })();
 
 // src/app/main.js
-const module12 = (() => {
+const module17 = (() => {
 // Starts the page and shows the right part for the address after the #.
 
 const { el, rich } = module1;
-const { LESSONS, MODULES, lessonsOf, lessonById } = module3;
-const { openStore, lessonState } = module4;
-const { lessonView } = module11;
+const { LESSONS, MODULES, lessonsOf, lessonById } = module4;
+const { openStore, lessonState } = module5;
+const { lessonView } = module16;
 
 let storage;
 try { storage = window.localStorage; } catch { storage = { getItem() { throw new Error('no storage'); }, setItem() { throw new Error('no storage'); } }; }
