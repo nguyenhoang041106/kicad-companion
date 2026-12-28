@@ -126,3 +126,34 @@ test('the DRC exercise', () => {
   assert.equal(box('board edge').checked, false);
   assert.match(page.text('.violations'), /Missing connection between items \(net LED_A\)/);
 });
+
+test('the export exercise', () => {
+  const page = openPage({ hash: '#/lesson/gerbers' });
+  const layer = (name) => page.all('.lab label').find((l) => l.textContent.trim() === name).querySelector('input');
+  const before = page.one('.lab svg').innerHTML;
+  page.tick(layer('Drill files'), true);
+  assert.equal(page.one('.lab svg').innerHTML, before); // the first export has no holes
+  page.button('The zone was not filled').click();
+  assert.match(page.text('.lab .says'), /^No, look again/);
+  assert.equal(page.button('Next export').hidden, true);
+  for (const answer of ['The drill files', 'The board outline', 'The zone', 'The front mask', 'The print']) {
+    page.button(answer).click();
+    assert.match(page.text('.lab .says'), /^Right/);
+    page.button('Next export').click();
+  }
+  assert.match(page.text('.lab .says'), /^Export 1 of 5/);
+});
+
+test('the first board keeps its ticks and opens at the next stage', () => {
+  const page = openPage({ hash: '#/first-board' });
+  assert.match(page.text('.tally'), /^0 of \d+ steps done$/);
+  assert.equal(page.all('.stage').length, 12);
+  for (const box of page.all('.stage')[0].querySelectorAll('input')) page.tick(box, true);
+  assert.match(page.text('.stage summary'), /done$/);
+  page.go('#/'); page.go('#/first-board');
+  assert.match(page.text('.tally'), /^2 of/);
+  assert.deepEqual(page.all('.stage').map((s) => s.open).indexOf(true), 1);
+  for (const box of page.all('.stage input')) page.tick(box, true);
+  assert.match(page.text('.tally'), /^All steps done/);
+  assert.deepEqual(page.errors, []);
+});

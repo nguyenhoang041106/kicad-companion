@@ -5,7 +5,7 @@ import { connect } from '../labs/connect.js';
 import { checkErc, ledNetlist, FAULTS } from '../labs/erc.js';
 import { BOARD_FAULTS, checkBoard, ledBoard, ledPads, ratsnest, underScrews } from '../labs/board.js';
 import { neededClearance, trackResistance, trackWidth } from '../labs/calculators.js';
-import { boardPicture, clearancePicture, placementPicture, zonePicture } from '../draw/board.js';
+import { LAYER_ORDER, boardPicture, clearancePicture, layersPicture, placementPicture, zonePicture } from '../draw/board.js';
 import { junctionPicture, ercPicture } from '../draw/lab-pictures.js';
 
 export const lab = (title, intro, ...parts) => el('section', { class: 'lab' }, el('p', { class: 'lab-title' }, title), el('p', {}, ...rich(intro)), ...parts);
@@ -151,4 +151,31 @@ function drcLab() {
     el('p', { class: 'small' }, 'This check measures the drawing above with a small program written for this page. It is not KiCad\'s DRC and knows fewer rules.'));
 }
 
-export const LABS = { junction: junctionLab, erc: ercLab, clearance: clearanceLab, width: widthLab, placement: placementLab, zone: zoneLab, drc: drcLab };
+/** Five exports with one fault each. `lost` is the layer that shows it. */
+const EXPORTS = [
+  { lost: 'drill', answer: 'The drill files are missing' }, { lost: 'Edge.Cuts', answer: 'The board outline is missing' }, { lost: 'B.Cu', answer: 'The zone was not filled' },
+  { lost: 'F.Mask', answer: 'The front mask has no openings' }, { lost: 'F.Silkscreen', answer: 'The print is missing' },
+];
+
+function gerbersLab() {
+  let at = 0;
+  const shown = new Set(['F.Cu', 'F.Mask', 'Edge.Cuts']);
+  const picture = el('div'), says = el('p', { class: 'says', role: 'status' }), layers = el('div', { class: 'row' }), answers = el('div', { class: 'row' }), next = el('button', { type: 'button', hidden: true, onclick: () => { at = (at + 1) % EXPORTS.length; start(); } }, 'Next export');
+  const draw = () => picture.replaceChildren(drawing(layersPicture(ledBoard(), shown, EXPORTS[at].lost)));
+  const start = () => {
+    says.textContent = `Export ${at + 1} of ${EXPORTS.length}. What is wrong with it?`;
+    next.hidden = true;
+    answers.replaceChildren(...EXPORTS.map((x) => el('button', { type: 'button', class: 'plain', onclick: () => {
+      const right = x === EXPORTS[at];
+      says.textContent = right ? `Right. ${x.answer}.` : `No, look again: "${x.answer}" does not fit. Switch the layers on one at a time.`;
+      next.hidden = !right;
+    } }, x.answer)));
+    draw();
+  };
+  layers.replaceChildren(...[...LAYER_ORDER].reverse().map((l) => tick(l === 'drill' ? 'Drill files' : l, (on) => { if (on) shown.add(l); else shown.delete(l); draw(); }, shown.has(l))));
+  start();
+  return lab('Exercise: check the export', 'Switch the layers on and off, as you would in the Gerber Viewer. One thing is wrong.', picture, layers, says, answers, next,
+    el('p', { class: 'small' }, 'These pictures are drawn by this page. They are not real Gerber files. The back print is left out, because this board has none.'));
+}
+
+export const LABS = { gerbers: gerbersLab,  junction: junctionLab, erc: ercLab, clearance: clearanceLab, width: widthLab, placement: placementLab, zone: zoneLab, drc: drcLab };

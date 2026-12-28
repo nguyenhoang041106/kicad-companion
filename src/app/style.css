@@ -39,7 +39,7 @@ a { color: var(--link); }
 
 header { display: flex; flex-wrap: wrap; align-items: center; gap: .2rem 2rem; padding: .7rem 1.5rem; border-bottom: 1px solid var(--rule); background: var(--panel); }
 .brand { font-size: 1.15rem; text-decoration: none; }
-header nav { display: flex; flex-wrap: wrap; gap: .2rem 1.3rem; }
+header nav { display: flex; flex-wrap: wrap; gap: .2rem 1.3rem; flex: 1 1 20rem; }
 header nav a { color: var(--ink); text-decoration: none; padding: .4rem 0; border-bottom: 3px solid transparent; }
 header nav a:hover { border-color: var(--rule); }
 header nav a[aria-current] { border-color: var(--copper); }
@@ -90,6 +90,7 @@ figure { margin: 1.4rem 0; }
 figcaption, .small { color: var(--soft); font-size: .92rem; margin-top: .4rem; }
 .scroll { overflow-x: auto; margin: 1rem 0; }
 table { border-collapse: collapse; width: 100%; }
+@media (min-width: 62rem) { td code { overflow-wrap: anywhere; } }
 th, td { text-align: left; vertical-align: top; padding: .45rem .8rem .45rem 0; border-bottom: 1px solid var(--rule); }
 th { color: var(--soft); font-weight: 600; font-size: .92rem; }
 
@@ -130,7 +131,7 @@ details p { margin: .4rem 0 .3rem 1.1rem; }
 
 button, .button { font: inherit; font-weight: 600; display: inline-block; cursor: pointer; background: var(--button); color: var(--button-ink); border: 2px solid var(--button); border-radius: 5px; padding: .5rem 1.1rem; text-decoration: none; min-height: 2.75rem; }
 button:hover, .button:hover { filter: brightness(1.12); }
-button.plain { background: transparent; color: var(--link); }
+button.plain, a.button.plain { background: transparent; color: var(--link); }
 button:disabled { opacity: .45; cursor: default; filter: none; }
 
 @media (max-width: 40rem) {
@@ -147,3 +148,11 @@ button:disabled { opacity: .45; cursor: default; filter: none; }
   .button, .turn a { width: 100%; text-align: center; }
 }
 @media print { header, aside, footer, .turn, .lab { display: none; } }
+
+.tally { display: flex; flex-wrap: wrap; gap: .4rem 1rem; align-items: center; margin: 1.5rem 0 1rem; font-weight: 600; }
+progress { width: 14rem; height: .7rem; accent-color: var(--good); }
+.stage { border-top: 1px solid var(--rule); }
+.stage summary { cursor: pointer; padding: .7rem 0; }
+.stage summary h2 { display: inline; margin: 0; font-size: 1.1rem; }
+.stage.done summary h2 { color: var(--good); }
+.stage[open] { padding-bottom: 1rem; }

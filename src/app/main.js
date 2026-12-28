@@ -3,6 +3,7 @@
 import { el, rich } from './dom.js';
 import { LESSONS, MODULES, lessonsOf, lessonById } from '../content/course.js';
 import { openStore, lessonState } from '../core/progress.js';
+import { firstBoard, boardDone, boardSteps } from './first-board.js';
 import { lessonView } from './lesson-view.js';
 
 let storage;
@@ -42,12 +43,14 @@ function home() {
       const state = lessonState(app.store.progress, l.id);
       return el('li', { class: state }, el('a', { href: `#/lesson/${l.id}` }, l.title, el('span', { class: 'hush' }, `, ${STATE[state]}`)));
     })))),
+    el('section', {}, el('h2', {}, 'Your first board'), el('p', {}, 'An LED board from the empty project to the finished files, step by step.'),
+      el('p', {}, el('a', { class: 'button plain', href: '#/first-board' }, boardDone(app.store.progress) ? `Go on: ${boardDone(app.store.progress)} of ${boardSteps} steps done` : 'Open the walkthrough'))),
   ];
 }
 
 const missing = () => [el('h1', { tabindex: '-1' }, 'There is nothing at this address'), el('p', {}, el('a', { class: 'button', href: '#/' }, 'Go to the course'))];
 
-const PAGES = { '': home };
+const PAGES = { '': home, 'first-board': firstBoard };
 
 function show(focus = true) {
   const lesson = lessonById(currentLesson());

@@ -51,8 +51,8 @@ export const LAYER_ORDER = Object.keys(LAYERS);
 
 export const canvas = (w, h, body, title, margin = 2) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${u(w + 2 * margin)} ${u(h + 2 * margin)}" role="img" aria-label="${esc(title)}"><rect width="${u(w + 2 * margin)}" height="${u(h + 2 * margin)}" fill="${LAYER.ground}"/><g transform="translate(${u(margin)} ${u(margin)})">${body}</g></svg>`;
 
-/** Only the layers asked for, as the Gerber Viewer would show them. */
-export const layersPicture = (board, shown) => canvas(...board.size, LAYER_ORDER.filter((l) => shown.has(l)).map((l) => LAYERS[l](board)).join(''), shown.size ? `Layers shown: ${[...shown].join(', ')}` : 'All layers hidden');
+/** Only the layers asked for, as the Gerber Viewer would show them. `lost` is a layer whose content is missing. */
+export const layersPicture = (board, shown, lost = '') => canvas(...board.size, LAYER_ORDER.filter((l) => shown.has(l)).map((l) => (l !== lost ? LAYERS[l](board) : l === 'B.Cu' ? board.pads.map((p) => land(p, 0, LAYER['B.Cu'])).join('') : '')).join(''), shown.size ? `Layers shown: ${[...shown].join(', ')}` : 'All layers hidden');
 
 /** The board as in the PCB Editor, with violation markers and, if asked, the reach of the screw heads. */
 export function boardPicture(board, { markers = [], heads = false, zone = true } = {}) {

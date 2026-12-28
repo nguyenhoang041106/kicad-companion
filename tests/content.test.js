@@ -2,6 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { LESSONS, MODULES } from '../src/content/course.js';
 import { SHORTCUTS } from '../src/content/shortcuts.js';
+import { FIRST_BOARD, PARTS, POSITIONS } from '../src/content/first-board.js';
+import { HOLES, ledPads } from '../src/labs/board.js';
 import { MENUS } from '../src/content/menus.js';
 import { FIGURES } from '../src/draw/figures.js';
 
@@ -36,8 +38,22 @@ test('every menu path a lesson names is in the verified list', () => {
   }
 });
 
+test('the first board: keys, menus and lessons exist, positions match the model', () => {
+  for (const stage of FIRST_BOARD) {
+    assert.ok(LESSONS.some((l) => l.id === stage.lesson), stage.id);
+    const editor = { 'Schematic Editor': 'sch', 'PCB Editor': 'pcb' }[stage.editor];
+    for (const s of stage.steps) {
+      if (s.key) assert.ok(SHORTCUTS.some((k) => k.key === s.key && [editor, 'all'].includes(k.editor)), `${stage.id}: ${s.key}`);
+      if (s.menu) assert.ok(MENUS.includes(s.menu), `${stage.id}: ${s.menu}`);
+    }
+  }
+  const spots = Object.fromEntries([...HOLES, ...ledPads().filter((p) => p.num === 1)].map((p) => [p.ref, [p.x + 100, p.y + 100]]));
+  for (const [ref, x, y] of POSITIONS.rows) assert.deepEqual([Number(x), Number(y)], spots[ref], ref);
+  assert.equal(ledPads().length, 6);
+});
+
 test('marks in the text are closed', () => {
-  for (const s of strings(LESSONS).filter((t) => t.length > 1)) {
+  for (const s of strings([LESSONS, FIRST_BOARD, PARTS]).filter((t) => t.length > 1)) {
     assert.equal((s.match(/\*\*/g) ?? []).length % 2, 0, s);
     assert.equal((s.match(/`/g) ?? []).length % 2, 0, s);
     assert.equal((s.match(/\[\[/g) ?? []).length, (s.match(/\]\]/g) ?? []).length, s);
