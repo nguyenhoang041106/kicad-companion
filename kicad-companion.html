@@ -1,0 +1,1040 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
+<title>KiCad companion</title>
+<style>
+/* Light looks like the Schematic Editor's paper, dark like the PCB Editor's canvas. */
+:root {
+  color-scheme: light;
+  --ground: #fbfaf6; --panel: #ffffff; --ink: #23211c; --soft: #5f5b50; --rule: #dcd8cc;
+  --accent: #840000; --link: #00663a; --copper: #b3261e; --hole: #fbfaf6;
+  --good: #00663a; --bad: #b3261e; --warn-line: #b98900; --warn-fill: #fff6d9; --key: #ffffff;
+  --button: #00663a; --button-ink: #ffffff;
+}
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --ground: #001023; --panel: #0a1d36; --ink: #e9e7dc; --soft: #a9b4c4; --rule: #24405f;
+  --accent: #f2eda1; --link: #7fd6a4; --copper: #e05252; --hole: #001023;
+  --good: #7fd6a4; --bad: #ff8a80; --warn-line: #d9b13b; --warn-fill: #1f2a22; --key: #12294a;
+  --button: #7fd6a4; --button-ink: #001023;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme]) {
+    color-scheme: dark;
+    --ground: #001023; --panel: #0a1d36; --ink: #e9e7dc; --soft: #a9b4c4; --rule: #24405f;
+    --accent: #f2eda1; --link: #7fd6a4; --copper: #e05252; --hole: #001023;
+    --good: #7fd6a4; --bad: #ff8a80; --warn-line: #d9b13b; --warn-fill: #1f2a22; --key: #12294a;
+    --button: #7fd6a4; --button-ink: #001023;
+  }
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; background: var(--ground); color: var(--ink); font: 17px/1.6 'Segoe UI', system-ui, -apple-system, Roboto, sans-serif; overflow-wrap: break-word; }
+h1, h2, h3, .brand { font-family: Bahnschrift, 'DIN Alternate', 'Segoe UI', system-ui, sans-serif; line-height: 1.2; color: var(--accent); font-weight: 600; }
+h1 { font-size: 2rem; margin: 0 0 .6rem; max-width: 24ch; }
+h1:focus { outline: none; }
+h2 { font-size: 1.3rem; margin: 2.2rem 0 .5rem; }
+h3 { font-size: 1.05rem; margin: 1.4rem 0 .3rem; }
+p { margin: .7rem 0; }
+a { color: var(--link); }
+:focus-visible { outline: 3px solid var(--link); outline-offset: 2px; border-radius: 3px; }
+.hush { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.skip { position: absolute; left: -999px; }
+.skip:focus { left: 8px; top: 8px; z-index: 9; background: var(--panel); padding: .5rem 1rem; }
+
+header { display: flex; flex-wrap: wrap; align-items: center; gap: .2rem 2rem; padding: .7rem 1.5rem; border-bottom: 1px solid var(--rule); background: var(--panel); }
+.brand { font-size: 1.15rem; text-decoration: none; }
+header nav { display: flex; flex-wrap: wrap; gap: .2rem 1.3rem; }
+header nav a { color: var(--ink); text-decoration: none; padding: .4rem 0; border-bottom: 3px solid transparent; }
+header nav a:hover { border-color: var(--rule); }
+header nav a[aria-current] { border-color: var(--copper); }
+.notice { margin: 0; padding: .6rem 1.5rem; background: var(--warn-fill); border-bottom: 1px solid var(--warn-line); }
+
+#shell { max-width: 72rem; margin: 0 auto; padding: 1.8rem 1.5rem 3rem; }
+main { max-width: 46rem; margin: 0 auto; }
+aside { display: none; }
+footer { padding: 1rem 1.5rem 2rem; border-top: 1px solid var(--rule); color: var(--soft); font-size: .9rem; text-align: center; }
+@media (min-width: 62rem) {
+  .reading #shell { display: grid; grid-template-columns: 17rem minmax(0, 1fr); gap: 3.5rem; }
+  .reading aside { display: block; position: sticky; top: 1rem; align-self: start; max-height: calc(100vh - 2rem); overflow: auto; }
+  .reading main { margin: 0; }
+}
+
+/* The course drawn as a track: one pad per lesson. */
+.track { list-style: none; margin: .4rem 0 1.4rem; padding: 0; }
+.track li { position: relative; padding: .28rem 0 .28rem 2rem; }
+.track li::before { content: ''; position: absolute; left: .45rem; top: 0; bottom: 0; width: 4px; background: var(--rule); }
+.track li:first-child::before { top: 50%; }
+.track li:last-child::before { bottom: 50%; }
+.track li:only-child::before { display: none; }
+.track li::after { content: ''; position: absolute; left: 0; top: calc(50% - .56rem); width: 1.12rem; height: 1.12rem; border-radius: 50%; border: 5px solid var(--rule); background: var(--hole); }
+.track li:first-child::after { border-radius: 3px; }
+.track .done::before, .track .done::after, .track .begun::after { border-color: var(--copper); }
+.track .done::before { background: var(--copper); }
+.track .begun::after { border-width: 3px; }
+.track a { color: var(--ink); text-decoration: none; display: inline-block; padding: .15rem 0; }
+.track a:hover { text-decoration: underline; }
+.track a[aria-current] { font-weight: 600; color: var(--accent); }
+.module h2 { font-size: 1rem; margin: 0; }
+
+.where { color: var(--soft); margin: 0 0 .3rem; font-size: .95rem; }
+.purpose { font-size: 1.15rem; line-height: 1.5; margin-top: 0; }
+.goals { border-top: 1px solid var(--rule); border-bottom: 1px solid var(--rule); padding: .3rem 0; margin: 1.2rem 0; }
+.goals ul { margin: .3rem 0 .7rem; }
+ul, ol { padding-left: 1.4rem; }
+li { margin: .3rem 0; }
+code { font-family: Consolas, Menlo, monospace; font-size: .93em; background: color-mix(in srgb, var(--rule) 45%, transparent); padding: .05em .3em; border-radius: 3px; }
+kbd { font: 600 .85em/1 Consolas, Menlo, monospace; display: inline-block; min-width: 1.7em; text-align: center; padding: .32em .45em; border: 1px solid var(--soft); border-bottom-width: 3px; border-radius: 5px; background: var(--key); }
+.keys { white-space: nowrap; }
+.keys kbd + kbd { margin-left: .2em; }
+.menu { font-weight: 600; }
+.menu .then { color: var(--soft); font-weight: 400; }
+.warn { border-left: 4px solid var(--warn-line); background: var(--warn-fill); padding: .7rem 1rem; }
+figure { margin: 1.4rem 0; }
+.picture svg { display: block; width: 100%; height: auto; border: 1px solid var(--rule); border-radius: 4px; }
+figcaption, .small { color: var(--soft); font-size: .92rem; margin-top: .4rem; }
+.scroll { overflow-x: auto; margin: 1rem 0; }
+table { border-collapse: collapse; width: 100%; }
+th, td { text-align: left; vertical-align: top; padding: .45rem .8rem .45rem 0; border-bottom: 1px solid var(--rule); }
+th { color: var(--soft); font-weight: 600; font-size: .92rem; }
+
+.lab { background: var(--panel); border: 1px solid var(--rule); border-top: 4px solid var(--copper); border-radius: 4px; padding: 1rem 1.2rem 1.2rem; margin: 1.5rem 0; }
+.lab-title { font-weight: 700; margin: 0; }
+.lab > p:nth-child(2) { margin-top: .2rem; }
+.says { font-weight: 600; min-height: 1.6em; }
+.row { display: flex; flex-wrap: wrap; gap: .5rem 1.6rem; align-items: center; }
+.tick { display: inline-flex; gap: .55rem; align-items: center; min-height: 2rem; cursor: pointer; }
+input[type='checkbox'], input[type='radio'] { width: 1.15rem; height: 1.15rem; flex: none; accent-color: var(--link); }
+input[type='range'] { accent-color: var(--link); vertical-align: middle; }
+.slide { display: inline-flex; align-items: center; gap: .6rem; }
+fieldset { border: 0; padding: 0; margin: 1rem 0; min-width: 0; }
+legend { font-weight: 600; padding: 0; }
+.faults { display: grid; grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); gap: 0 1.2rem; }
+.faults legend { margin-bottom: .2rem; }
+.violations { list-style: none; padding: 0; margin: .4rem 0; }
+.violations li { border-left: 4px solid var(--bad); padding-left: .7rem; }
+.violations .warning { border-color: var(--warn-line); }
+
+details { border-bottom: 1px solid var(--rule); padding: .55rem 0; }
+.mistakes { border-top: 1px solid var(--rule); }
+summary { cursor: pointer; font-weight: 600; }
+details p { margin: .4rem 0 .3rem 1.1rem; }
+.steps { padding-left: 0; list-style: none; counter-reset: step; }
+.steps > li { counter-increment: step; padding: .6rem 0; border-bottom: 1px solid var(--rule); }
+.steps label { display: flex; gap: .7rem; cursor: pointer; }
+.steps input { margin-top: .25rem; }
+.steps .do::before { content: counter(step) '. '; color: var(--soft); }
+.steps p { margin: .25rem 0 0 1.85rem; }
+.steps .see, .steps .why { color: var(--soft); font-size: .95rem; }
+.steps .see b { font-weight: 600; }
+.sources { color: var(--soft); font-size: .92rem; margin-top: 2.2rem; }
+.turn { display: flex; flex-wrap: wrap; gap: 1rem; justify-content: space-between; align-items: center; margin-top: 2rem; }
+
+button, .button { font: inherit; font-weight: 600; display: inline-block; cursor: pointer; background: var(--button); color: var(--button-ink); border: 2px solid var(--button); border-radius: 5px; padding: .5rem 1.1rem; text-decoration: none; min-height: 2.75rem; }
+button:hover, .button:hover { filter: brightness(1.12); }
+button.plain { background: transparent; color: var(--link); }
+button:disabled { opacity: .45; cursor: default; filter: none; }
+
+@media (max-width: 40rem) {
+  body { font-size: 16px; }
+  h1 { font-size: 1.6rem; }
+  header { padding: .6rem 1rem; }
+  header nav { gap: .1rem 1rem; }
+  #shell { padding: 1.2rem 1rem 2rem; }
+  .lab { padding: .8rem .9rem 1rem; }
+  .picture { overflow-x: auto; }
+  .picture.wide svg { min-width: 34rem; }
+  .button, .turn a { width: 100%; text-align: center; }
+}
+@media print { header, aside, footer, .turn, .lab { display: none; } }
+</style>
+</head>
+<body>
+<a class="skip" href="#main" onclick="document.getElementById('main').querySelector('h1').focus(); return false;">Skip to the content</a>
+<header>
+  <a class="brand" href="#/">KiCad companion</a>
+  <nav aria-label="Main">
+    <a href="#/">Lessons</a>
+  </nav>
+</header>
+<p id="notice" class="notice" role="status" hidden>This browser does not let the page save. Your progress is lost when you close it.</p>
+<div id="shell">
+  <aside aria-label="Course" id="track"></aside>
+  <main id="main"></main>
+</div>
+<footer>Version 0.1.0. For KiCad 10, checked against the 10.0 manuals at docs.kicad.org. Not made or endorsed by the KiCad project.</footer>
+<noscript>This page needs JavaScript.</noscript>
+<script>
+'use strict';
+// src/app/dom.js
+const module1 = (() => {
+// Building the page without a framework.
+
+/** el('p', { class: 'x', onclick: f }, 'text', node, …) */
+function el(tag, props = {}, ...children) {
+  const node = document.createElement(tag);
+  for (const [key, value] of Object.entries(props)) {
+    if (value === undefined || value === null || value === false) continue;
+    if (key.startsWith('on')) node.addEventListener(key.slice(2), value);
+    else if (key in node && typeof value !== 'string') node[key] = value;
+    else node.setAttribute(key, value === true ? '' : value);
+  }
+  node.append(...children.flat(Infinity).filter((c) => c !== null && c !== undefined && c !== false));
+  return node;
+}
+
+/** Our own drawings only. Never used with anything a reader typed. */
+function drawing(svg, className = 'picture') {
+  const box = el('div', { class: className });
+  box.innerHTML = svg;
+  if (Number(svg.match(/viewBox="0 0 (\d+)/)?.[1]) > 500) box.classList.add('wide'); // scrolls sideways on a phone
+  return box;
+}
+
+const keycaps = (combo) => el('span', { class: 'keys' }, ...combo.split(/(?<=.)\+(?=.)/).map((k) => el('kbd', {}, k)));
+
+const menu = (path) => el('span', { class: 'menu' }, ...path.split(/ ?> ?/).flatMap((part, i) => (i ? [el('span', { class: 'then', 'aria-label': 'then' }, ' › '), part] : [part])));
+
+const MARK = /\*\*(.+?)\*\*|\[\[(.+?)\]\]|`(.+?)`|\{((?:File|Edit|View|Place|Route|Inspect|Tools|Preferences|Help|Board Setup) > [^}]+)\}/g;
+
+/** Turns **bold**, [[key]], `code` and {Menu > Item} into nodes. */
+function rich(text) {
+  const out = [];
+  let at = 0;
+  for (const m of text.matchAll(MARK)) {
+    if (m.index > at) out.push(text.slice(at, m.index));
+    if (m[1]) out.push(el('strong', {}, ...rich(m[1])));
+    else if (m[2]) out.push(keycaps(m[2]));
+    else if (m[3]) out.push(el('code', {}, m[3]));
+    else out.push(menu(m[4]));
+    at = m.index + m[0].length;
+  }
+  if (at < text.length) out.push(text.slice(at));
+  return out;
+}
+return { el, drawing, keycaps, menu, rich };
+})();
+
+// src/content/lessons-schematic.js
+const module2 = (() => {
+// Lessons 1 to 7: from an empty project to a schematic that passes ERC.
+// Text marks: **bold**, `code`, [[key]], {Menu > Item}.
+
+const GS = 'https://docs.kicad.org/10.0/en/getting_started_in_kicad/getting_started_in_kicad.html';
+const SCH = 'https://docs.kicad.org/10.0/en/eeschema/eeschema.html';
+
+const SCHEMATIC_LESSONS = [
+  {
+    id: 'workflow', module: 'schematic', title: 'What KiCad does, start to finish',
+    purpose: 'KiCad turns a circuit idea into files that a factory can make. Knowing the whole route first makes every later step easier to place.',
+    goals: ['Name the stages from idea to ordered board', 'Say which editor each stage uses', 'Tell a symbol from a footprint'],
+    blocks: [
+      { fig: 'workflow' },
+      { h: 'Two drawings of the same circuit' },
+      { p: 'You draw every circuit twice. The **schematic** says which pin connects to which pin and nothing about size or place. The **board layout** says where the real copper goes. KiCad keeps the two linked, and most of its checks exist to catch the moment they stop agreeing.' },
+      { h: 'Symbol and footprint' },
+      { p: 'A **symbol** is the drawing of a part in the schematic. It has pins with numbers. A **footprint** is the copper pads, holes and outline for the real part on the board. Its pads have numbers too. KiCad joins the two by number only: symbol pin 1 goes to footprint pad 1.' },
+      { warn: 'If the numbering of a symbol does not suit its footprint, KiCad connects the wrong pads without complaint. No rules check can know which leg of your LED is the cathode.' },
+      { h: 'Nets' },
+      { p: 'A **net** is a set of pins that are electrically connected. You create nets in the schematic with wires, labels and power symbols. On the board, a net starts as thin lines between pads, the **ratsnest**, and every line has to be replaced by copper.' },
+      { h: 'The checks along the way' },
+      { ul: ['**ERC**, the electrical rules check, looks at the schematic.', '**DRC**, the design rules check, looks at the board.', 'The **3D Viewer** and the **Gerber Viewer** let you look at the result before you pay for it.'] },
+    ],
+    steps: [
+      { do: 'Install KiCad 10 from the official site, kicad.org, and start it.', see: 'The project window, with a launcher for each editor.' },
+      { do: 'Open the Schematic Editor and list its hotkeys.', key: 'Ctrl+F1', menu: 'Help > List Hotkeys…', see: 'The full list. The trainer on this page uses the same defaults.' },
+    ],
+    mistakes: [
+      { what: 'Starting with the board because it looks more fun.', see: 'Footprints that you add to the board by hand have no nets, so nothing tells you what to connect.', fix: 'Draw the schematic first and let KiCad bring the parts to the board.' },
+      { what: 'Mixing files from two major versions of KiCad.', see: 'A project saved in a newer major version generally does not open in an older one.', fix: 'Use one major version on every PC you work on.' },
+    ],
+    sources: [{ title: 'Getting Started in KiCad: Introduction and KiCad workflow', url: GS }],
+  },
+  {
+    id: 'project', module: 'schematic', title: 'Set up a project',
+    purpose: 'A project keeps the schematic, the board and their settings together. Most lost work and broken links come from breaking that group apart.',
+    goals: ['Create a project in its own folder', 'Say what the three main files hold', 'Move around the drawing without thinking about it'],
+    blocks: [
+      { h: 'The files' },
+      { table: { head: ['File', 'What it holds'], rows: [['`.kicad_pro`', 'Project settings, for example the design rules and net classes'], ['`.kicad_sch`', 'The schematic. A design with several sheets has several of these.'], ['`.kicad_pcb`', 'The board']] } },
+      { p: 'Open the project file and start the editors from the project window. An editor that you start by itself does not know its partner, so updating the board from the schematic is not available.' },
+      { p: 'KiCad also keeps a folder that ends in `-backups` next to the project. Its settings are under {Preferences > Preferences… > Common > Project Backup}.' },
+      { h: 'Libraries' },
+      { p: 'Symbols and footprints come from libraries. On the first start KiCad asks where to get them, and the built-in libraries are the right choice. If the symbol list is empty later, this is the first thing to check.' },
+      { h: 'Moving around' },
+      { ul: ['Turn the mouse wheel to zoom. Drag with the middle or right button to pan.', '[[Home]] fits the whole drawing into the window.', '[[Esc]] leaves the current tool and brings back the selection arrow. Press it whenever you are unsure what the mouse will do.', 'Drag a box from left to right to select only what lies fully inside. Drag from right to left to select everything it touches.'] },
+      { h: 'The grid' },
+      { p: 'Stay on the 50 mil grid in the schematic (1 mil is a thousandth of an inch, so 50 mil is 1.27 mm). Library pins sit on it. A wire end that misses a pin by a hair is not connected, however close it looks.' },
+    ],
+    steps: [
+      { do: 'Create a project with the Default template. Keep "Create a new folder for the project" ticked.', menu: 'File > New Project', see: 'A new folder with the project in it.' },
+      { do: 'Check the backup settings.', menu: 'Preferences > Preferences… > Common > Project Backup', see: 'How often KiCad saves a backup, and how many it keeps.' },
+      { do: 'Open the Schematic Editor and fill in the title and paper size.', menu: 'File > Page Settings…', see: 'Your title in the corner of the drawing sheet.' },
+      { do: 'If the mouse feels wrong, change what the wheel and the buttons do.', menu: 'Preferences > Preferences… > Mouse and Touchpad' },
+    ],
+    mistakes: [
+      { what: 'Sending someone only the `.kicad_pcb` file.', see: 'They have a board with no schematic and no settings.', fix: 'Copy the whole project folder.' },
+      { what: 'Changing to a fine grid to "make things fit".', see: 'Wires that end next to pins. ERC then reports "Symbol pin or wire end off connection grid" or "Pin not connected".', fix: 'Go back to 50 mil, then right-click the selection and choose the command that aligns elements to the grid.' },
+    ],
+    sources: [{ title: 'Getting Started in KiCad: Starting a new project', url: GS }, { title: 'Schematic Editor: Grids and snapping', url: SCH }],
+  },
+  {
+    id: 'symbols', module: 'schematic', title: 'Place symbols and set their values',
+    purpose: 'Here you choose the parts of the circuit. A symbol fixes which pins exist and how they are numbered, so the choice matters beyond the look of the drawing.',
+    goals: ['Find a symbol and place it', 'Set its value', 'Move, rotate and copy parts quickly'],
+    blocks: [
+      { fig: 'symbols' },
+      { h: 'Finding a symbol' },
+      { p: 'Press [[A]] and the symbol chooser opens. Type a name, a keyword or part of the description. `*` stands for any number of characters and `?` for exactly one. The `Device` library has the general parts: `R`, `C`, `LED` and so on. For a chip, look for its real part number, because the pin numbers have to be the right ones.' },
+      { h: 'Reference and value' },
+      { p: 'Every symbol has a **reference** such as R1, which names this one part, and a **value** such as 330, which says what it is. The value is plain text. KiCad does not check that a resistor has a sensible one.' },
+      { h: 'The keys you will use most' },
+      { ul: ['[[M]] moves a part and leaves its wires behind.', '[[G]] drags a part and takes its wires along. Use this one once the part is wired.', '[[R]] rotates counterclockwise, [[X]] mirrors horizontally, [[Y]] mirrors vertically.', '[[V]] edits the value, [[E]] opens all properties.', '[[Ctrl+D]] duplicates what is selected.'] },
+      { p: 'These keys act on the selected item, or on the item under the mouse if nothing is selected. That is why you can point at a resistor and just press [[V]].' },
+    ],
+    steps: [
+      { do: 'Add a resistor. Search for `Device:R`, press Enter and click a place on the sheet.', key: 'A', see: 'A resistor with a reference and the value R.' },
+      { do: 'Leave the tool.', key: 'Esc' },
+      { do: 'Point at the resistor and give it the value 330.', key: 'V' },
+      { do: 'Rotate it so that it lies flat.', key: 'R' },
+      { do: 'Add `Device:LED` and open its properties.', key: 'E', see: 'Its fields: reference, value, footprint, datasheet.' },
+    ],
+    mistakes: [
+      { what: 'Using a similar symbol because the exact chip is missing from the library.', see: 'Nothing at first. The board comes back with pins swapped.', fix: 'Compare every pin number with the datasheet, or draw your own symbol.' },
+      { what: 'Mirroring a chip to make wires shorter and then reading the pins by position.', see: 'Pins are not where the datasheet picture shows them.', fix: 'Read the pin numbers on the symbol, never the side they are on.' },
+      { what: 'Moving a wired part with M.', see: 'Wires stay behind with loose ends.', fix: 'Undo with Ctrl+Z and drag with G.' },
+    ],
+    sources: [{ title: 'Schematic Editor: Working with symbols', url: SCH }],
+  },
+  {
+    id: 'wiring', module: 'schematic', title: 'Draw wires that really connect',
+    purpose: 'Wires decide which pins become one net. The drawing can look right and still be wrong, so it pays to know exactly what KiCad counts as a connection.',
+    goals: ['Draw a wire from pin to pin', 'Tell a crossing from a junction', 'Mark a pin that stays empty on purpose'],
+    blocks: [
+      { h: 'What counts as connected' },
+      { ul: ['A wire end that lies **exactly** on a pin.', 'Two wire ends that lie exactly on each other.', 'A junction dot, which joins every wire that passes through it.'] },
+      { p: 'Two wires that only cross are **not** connected. When you start or end a wire on another wire, KiCad adds the dot for you.' },
+      { lab: 'junction' },
+      { h: 'Reading the loose ends' },
+      { p: 'KiCad marks loose ends. An unconnected pin shows a small circle, and an unconnected wire end shows a small square. When both have gone, the connection is made.' },
+      { h: 'Drawing' },
+      { p: 'Point at a pin and press [[W]]. The wire starts right there. Click to set a corner. The wire finishes when you click a pin or another wire, and a double-click ends it anywhere. [[Backspace]] takes back the last segment while you draw.' },
+      { h: 'Pins that stay empty' },
+      { p: 'Put a no-connection flag on a pin that you leave empty on purpose. Press [[Q]] and click the pin. ERC then knows that you did not forget it.' },
+    ],
+    steps: [
+      { do: 'Point at one end of the resistor, press the key and click the LED pin you want.', key: 'W', see: 'The circle on the pin and the square on the wire are gone.' },
+      { do: 'Drag the resistor somewhere else.', key: 'G', see: 'The wire follows.' },
+      { do: 'Highlight the net under the mouse.', key: '`', see: 'Everything on this net lights up. This is the quickest way to prove a connection.' },
+      { do: 'Clear the highlight.', key: '~' },
+    ],
+    mistakes: [
+      { what: 'Trusting two wires that cross.', see: 'No dot at the crossing. They are two separate nets.', fix: 'Add a junction with J, if you want them joined.' },
+      { what: 'Drawing with the line tool (I) in place of the wire tool (W).', see: 'A line that looks a little like a wire and connects nothing.', fix: 'Delete it and use W.' },
+      { what: 'Using a no-connection flag to silence an error.', see: 'ERC is quiet and the board does not work.', fix: 'Use the flag only where the datasheet lets you leave the pin open.' },
+      { what: 'Four wires meeting in one point.', see: 'In a printout nobody can tell a cross with a dot from a cross without one.', fix: 'Shift one wire so that you get two T-shapes.' },
+    ],
+    sources: [{ title: 'Schematic Editor: Electrical connections, Wires, No-connection flags', url: SCH }],
+  },
+  {
+    id: 'labels', module: 'schematic', title: 'Labels, power symbols and buses',
+    purpose: 'Long wires make a schematic hard to read. Names connect pins without a drawn line, and power symbols do the same for the supplies.',
+    goals: ['Connect two pins with a label', 'Choose between local, global and hierarchical labels', 'Explain why a power symbol is not just a picture'],
+    blocks: [
+      { h: 'Same name, same net' },
+      { p: 'Give two wires the same label and they are one net, even with no wire between them. The label connects at the small square in its corner, and that square has to sit on the wire.' },
+      { fig: 'labels' },
+      { table: { head: ['Label', 'Key', 'Reaches'], rows: [['Local (net label)', '[[L]]', 'The sheet it is on'], ['Global', '[[Ctrl+L]]', 'Every sheet of the design'], ['Hierarchical', '[[H]]', 'The parent sheet, through a sheet pin of the same name']] } },
+      { p: 'For a design on one sheet, local labels are enough. The arrow shape of a global label is only decoration for the reader. KiCad does not check a direction.' },
+      { h: 'Power symbols' },
+      { p: 'Press [[P]] to place `GND`, `+5V` and the like. A power symbol is global: every `GND` symbol in the whole design is the same net. The name comes from its Value field.' },
+      { warn: '`+5V` and `+3V3` are only names. Nothing stops you from connecting a 3.3 V chip to the net called +5V.' },
+      { h: 'PWR_FLAG' },
+      { p: 'ERC wants every power input to be fed by a power output. If your 5 V comes in through a connector, KiCad sees passive connector pins and no source. The symbol `PWR_FLAG` says "power arrives here". It adds no part to the board. You will meet it again in the ERC lesson.' },
+      { h: 'Buses, briefly' },
+      { p: 'A bus is a thick line that stands for several nets, for example `DATA[0..7]` for eight data lines, or `{SCL SDA}` for a named pair. A pin cannot connect straight to a bus. Each line leaves the bus as its own wire with its own label. [[B]] draws a bus, and [[C]] pulls single wires out of it.' },
+      { p: 'You do not need buses for a first board. They start to pay off when you wire a display or a memory chip.' },
+    ],
+    steps: [
+      { do: 'Place `GND` on the cathode side of the LED.', key: 'P', see: 'The ground symbol, joined to the pin or to a wire.' },
+      { do: 'Name the net between resistor and LED `LED_A`.', key: 'L', see: 'The name on the wire. The board will use it too.' },
+      { do: 'Click the wire and read the message panel at the bottom of the window.', see: 'The net name and its net class.' },
+    ],
+    mistakes: [
+      { what: 'Two different labels on one net.', see: 'ERC warns that more than one name was given to the net. KiCad picks one of them.', fix: 'Decide on one name and delete the other label.' },
+      { what: 'Labels that differ only in capitals, such as `Reset` and `RESET`.', see: 'Two separate nets, and an ERC warning that the labels are similar.', fix: 'Write names the same way everywhere. Capitals throughout is a common habit.' },
+      { what: 'A label that floats next to the wire.', see: 'ERC reports "Label not connected".', fix: 'Move it until its small square sits on the wire.' },
+      { what: 'A local label where another sheet should see it.', see: 'The same name on two sheets, and no connection between them.', fix: 'Use a global label, or a hierarchical label with a sheet pin.' },
+    ],
+    sources: [{ title: 'Schematic Editor: Labels, Buses, Power symbols, PWR_FLAG', url: SCH }],
+  },
+  {
+    id: 'annotation', module: 'schematic', title: 'Number the parts',
+    purpose: 'Annotation gives each part a reference that nobody else has. The board, the parts list and the text printed next to the part all use it.',
+    goals: ['Read R?, R1 and R2 correctly', 'Run annotation again without changing numbers that you rely on'],
+    blocks: [
+      { h: 'What a reference is' },
+      { p: 'A reference is one or more letters and a number: R1, C3, U2, J1. The letters come from the symbol. A question mark means that the number is still missing.' },
+      { table: { head: ['Letter', 'Usual meaning'], rows: [['R, C, L', 'Resistor, capacitor, inductor'], ['D', 'Diode or LED'], ['Q', 'Transistor'], ['U', 'Integrated circuit'], ['J', 'Connector'], ['H', 'Mounting hole']] } },
+      { h: 'Usually it happens by itself' },
+      { p: 'KiCad numbers parts while you place them. The setting is {Preferences > Preferences… > Schematic Editor > Editing Options}, "Automatically annotate symbols".' },
+      { h: 'Doing it by hand' },
+      { p: 'The **Annotate Schematic…** button in the top toolbar opens a dialog. You choose which part of the design to number, in which order and from which number. The important choice is whether to number only the parts that have no number yet, or to throw all numbers away and start again.' },
+      { warn: 'Reset all numbers only before you start the board. Later, a reference on a printed board, in a parts list or in your notes would point to a different part.' },
+    ],
+    steps: [
+      { do: 'Look for a question mark in any reference.', see: 'None, if automatic annotation is on.' },
+      { do: 'Open the annotation dialog from the top toolbar and read its options.', see: 'Scope, order, numbering, and what happens to numbers that already exist.' },
+      { do: 'Change one reference by hand.', key: 'U', see: 'The new reference on the sheet. Undo it afterwards.' },
+    ],
+    mistakes: [
+      { what: 'Two parts called R1.', see: 'ERC error "Duplicate reference designators".', fix: 'Annotate again, or change one by hand.' },
+      { what: 'Numbering everything again when the board is half done.', see: 'R1 is suddenly a different resistor, and every note that you made is wrong.', fix: 'Keep existing numbers and annotate only the new parts.' },
+    ],
+    sources: [{ title: 'Schematic Editor: Reference designators and symbol annotation', url: SCH }],
+  },
+  {
+    id: 'erc', module: 'schematic', title: 'Check the schematic with ERC',
+    purpose: 'The electrical rules check finds the connections that you forgot. Every fault it finds now costs a minute. On a finished board the same fault costs weeks.',
+    goals: ['Run ERC and jump to each marker', 'Clear the "Input Power pin not driven" error for the right reason', 'Know what ERC cannot see'],
+    blocks: [
+      { h: 'Running it' },
+      { p: 'Click the **Electrical Rules Checker** button in the top toolbar, then **Run ERC**. Red arrows are errors and yellow arrows are warnings. Click a line in the list and the sheet jumps to the marker.' },
+      { h: 'The most common first error' },
+      { p: '"Input Power pin not driven by any Output Power pins" appears on almost every first schematic. A power symbol such as `+5V` is itself a power input. Your supply arrives through a connector, and connector pins are passive, so KiCad finds no source.' },
+      { p: 'The cure is a `PWR_FLAG` on the net. First check that power really arrives there, because that is what the flag claims. Ground often needs one too. You get one marker per net, and its place on the net is arbitrary.' },
+      { fig: 'pwrflag' },
+      { h: 'Try it' },
+      { lab: 'erc' },
+      { h: 'How serious is it?' },
+      { table: { head: ['KiCad says', 'Default', 'Usually means'], rows: [
+        ['Pin not connected', 'Error', 'A wire stops short, or a pin was forgotten'],
+        ['Input Power pin not driven by any Output Power pins', 'Error', 'PWR_FLAG is missing, or the supply really is'],
+        ['Symbol is not annotated', 'Error', 'A reference still has a question mark'],
+        ['Conflict problem between pins', 'Set by the pin map', 'Two outputs are tied together'],
+        ['Unconnected wire endpoint', 'Warning', 'A wire goes nowhere'],
+        ['Label connected to only one pin', 'Warning', 'The other half of the label is missing or misspelled'],
+        ['Symbol pin or wire end off connection grid', 'Warning', 'Something was placed on a finer grid']] } },
+      { h: 'Excluding on purpose' },
+      { p: 'Some reports are fine as they are. Right-click one and choose **Exclude with comment…**, so that you still know the reason next month. **Ignore all** switches the whole test off for this project. Use that one sparingly.' },
+      { h: 'What ERC cannot see' },
+      { ul: ['An LED or a diode that is the wrong way round', 'A wrong resistor value', 'A connector with its pins swapped', 'A symbol whose numbers do not suit the footprint'] },
+    ],
+    steps: [
+      { do: 'Click the Electrical Rules Checker button in the top toolbar, then Run ERC.', see: 'On the LED circuit: one error for +5V and one for GND.' },
+      { do: 'Place a `PWR_FLAG` on the +5V net and another on GND.', key: 'P' },
+      { do: 'Run ERC again.', see: 'No errors.' },
+      { do: 'Read every warning that is left and say out loud why it is harmless. Fix it if you cannot.' },
+    ],
+    mistakes: [
+      { what: 'Adding PWR_FLAG until the errors stop.', see: 'A clean report for a net that has no supply.', fix: 'Find the pin where power enters, then flag that net.' },
+      { what: 'Two PWR_FLAG symbols on one net.', see: 'A pin conflict, because two power outputs are joined.', fix: 'Keep one per net.' },
+      { what: 'Treating "0 errors" as "the circuit works".', see: 'ERC checks connections, not ideas.', fix: 'Read the schematic once more, pin by pin, with the datasheets open.' },
+    ],
+    sources: [{ title: 'Schematic Editor: Electrical rules checking', url: SCH }],
+  },
+];
+return { SCHEMATIC_LESSONS };
+})();
+
+// src/content/course.js
+const module3 = (() => {
+// The course in reading order.
+
+const { SCHEMATIC_LESSONS } = module2;
+
+const MODULES = [
+  { id: 'schematic', title: 'Schematic', about: 'From an empty project to a circuit that passes its checks' },
+];
+
+const LESSONS = [...SCHEMATIC_LESSONS];
+
+const lessonsOf = (module) => LESSONS.filter((l) => l.module === module);
+const lessonById = (id) => LESSONS.find((l) => l.id === id);
+return { MODULES, LESSONS, lessonsOf, lessonById };
+})();
+
+// src/core/progress.js
+const module4 = (() => {
+// What the reader has done, kept in this browser.
+
+const STORAGE_KEY = 'kicad-companion-1';
+const PASS = 0.8;
+
+const emptyProgress = () => ({ version: 1, read: {}, steps: {}, quiz: {}, keys: {}, board: {}, settings: { theme: 'auto', mac: false } });
+
+const isObject = (x) => x !== null && typeof x === 'object' && !Array.isArray(x);
+const whole = (n, low, high) => Number.isInteger(n) && n >= low && n <= high;
+const entries = (x) => (isObject(x) ? Object.entries(x).filter(([k]) => k.length < 120 && !['__proto__', 'constructor', 'prototype'].includes(k)) : []);
+const ticks = (x) => Object.fromEntries(entries(x).filter(([, v]) => v === true));
+
+/** Keeps the parts of a saved or opened file that make sense, drops the rest. */
+function cleanProgress(raw) {
+  const p = emptyProgress();
+  if (!isObject(raw) || raw.version !== 1) return null;
+  p.read = ticks(raw.read);
+  p.steps = ticks(raw.steps);
+  p.board = ticks(raw.board);
+  for (const [id, q] of entries(raw.quiz)) {
+    if (isObject(q) && whole(q.of, 1, 50) && whole(q.best, 0, q.of) && whole(q.last, 0, q.of) && whole(q.tries, 1, 1e6)) p.quiz[id] = { best: q.best, last: q.last, of: q.of, tries: q.tries };
+  }
+  for (const [id, k] of entries(raw.keys)) {
+    if (isObject(k) && whole(k.box, 0, 5) && whole(k.right, 0, 1e6) && whole(k.wrong, 0, 1e6) && whole(k.due, 0, 1e6)) p.keys[id] = { box: k.box, right: k.right, wrong: k.wrong, due: k.due };
+  }
+  if (isObject(raw.settings)) {
+    if (['auto', 'light', 'dark'].includes(raw.settings.theme)) p.settings.theme = raw.settings.theme;
+    if (typeof raw.settings.mac === 'boolean') p.settings.mac = raw.settings.mac;
+  }
+  return p;
+}
+
+/** A store that keeps working, for this visit only, if the browser forbids saving. */
+function openStore(storage) {
+  let progress = null, saving = true, damaged = false;
+  try {
+    const text = storage.getItem(STORAGE_KEY);
+    if (text !== null) {
+      try { progress = cleanProgress(JSON.parse(text)); } catch { /* handled below */ }
+      if (!progress) { damaged = true; storage.setItem(`${STORAGE_KEY}-damaged`, text); }
+    }
+  } catch { saving = false; }
+  const store = {
+    progress: progress ?? emptyProgress(),
+    get saving() { return saving; },
+    damaged,
+    save() {
+      try { storage.setItem(STORAGE_KEY, JSON.stringify(store.progress)); saving = true; } catch { saving = false; }
+      return saving;
+    },
+    replace(next) { store.progress = next; return store.save(); },
+  };
+  return store;
+}
+
+const quizPassed = (progress, id) => { const q = progress.quiz[id]; return Boolean(q) && q.best / q.of >= PASS; };
+
+/** 'done' once the quiz is passed, 'begun' once anything was touched. */
+function lessonState(progress, id) {
+  if (quizPassed(progress, id)) return 'done';
+  const begun = progress.read[id] || progress.quiz[id] || Object.keys(progress.steps).some((k) => k.startsWith(`${id}/`));
+  return begun ? 'begun' : 'new';
+}
+return { STORAGE_KEY, PASS, emptyProgress, cleanProgress, openStore, quizPassed, lessonState };
+})();
+
+// src/draw/schematic.js
+const module5 = (() => {
+// Schematic pieces as SVG text. 10 units are one 50 mil grid step.
+// The colours resemble the default look of the Schematic Editor.
+
+const INK = { paper: '#f5f4ef', wire: '#009600', part: '#840000', text: '#006464', label: '#0f0f0f', pin: '#a90000', grid: '#d3d0c6', bus: '#000084', error: '#d22020', warn: '#d9a400' };
+
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+
+const text = (x, y, words, { size = 11, fill = INK.text, anchor = 'start', weight = 400, mono = false } = {}) =>
+  `<text x="${x}" y="${y}" font-size="${size}" fill="${fill}" text-anchor="${anchor}" font-weight="${weight}" font-family="${mono ? 'Consolas, Menlo, monospace' : 'Segoe UI, Helvetica, Arial, sans-serif'}">${esc(words)}</text>`;
+
+const line = (x1, y1, x2, y2, stroke, width = 1.5, extra = '') => `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${stroke}" stroke-width="${width}" stroke-linecap="round" ${extra}/>`;
+
+const wire = (...points) => `<polyline points="${points.map((p) => p.join(',')).join(' ')}" fill="none" stroke="${INK.wire}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>`;
+
+const dot = (x, y) => `<circle cx="${x}" cy="${y}" r="3.6" fill="${INK.wire}"/>`;
+
+const looseWire = (x, y) => `<rect x="${x - 3.5}" y="${y - 3.5}" width="7" height="7" fill="none" stroke="${INK.wire}" stroke-width="1.3"/>`;
+
+const loosePin = (x, y) => `<circle cx="${x}" cy="${y}" r="3.5" fill="none" stroke="${INK.pin}" stroke-width="1.3"/>`;
+
+const pin = (x1, y1, x2, y2) => line(x1, y1, x2, y2, INK.pin, 1.5);
+
+/** Lying resistor, pin 1 at (x, y), pin 2 at (x + 60, y). */
+const resistor = (x, y, ref, value) => [
+  pin(x, y, x + 12, y), pin(x + 48, y, x + 60, y),
+  `<rect x="${x + 12}" y="${y - 7}" width="36" height="14" fill="#fffbe0" stroke="${INK.part}" stroke-width="1.8"/>`,
+  text(x + 30, y - 13, ref, { anchor: 'middle' }), text(x + 30, y + 21, value, { anchor: 'middle' }),
+].join('');
+
+/** Lying LED, 60 long. Anode on the left unless turned. */
+const led = (x, y, ref, value, turned = false) => {
+  const d = turned ? -1 : 1, m = x + 30;
+  const arrow = (ax) => `<path d="M${ax} ${y - 13} l7 -8 m-5 1 l5 -1 l-1 5" fill="none" stroke="${INK.part}" stroke-width="1.3"/>`;
+  return [
+    pin(x, y, x + 20, y), pin(x + 40, y, x + 60, y),
+    `<path d="M${m - 10 * d} ${y - 10} L${m - 10 * d} ${y + 10} L${m + 10 * d} ${y} Z" fill="#fffbe0" stroke="${INK.part}" stroke-width="1.8" stroke-linejoin="round"/>`,
+    line(m + 10 * d, y - 10, m + 10 * d, y + 10, INK.part, 2), arrow(m - 2), arrow(m + 7),
+    text(x + 8, y - 5, turned ? 'K' : 'A', { size: 9, fill: INK.pin, anchor: 'middle' }), text(x + 52, y - 5, turned ? 'A' : 'K', { size: 9, fill: INK.pin, anchor: 'middle' }),
+    text(m, y - 27, ref, { anchor: 'middle' }), text(m, y + 24, value, { anchor: 'middle' }),
+  ].join('');
+};
+
+/** Two-pin connector, pins to the right at (x, y) and (x, y + 40). */
+const connector = (x, y, ref) => [
+  `<rect x="${x - 52}" y="${y - 14}" width="34" height="68" fill="#fffbe0" stroke="${INK.part}" stroke-width="1.8"/>`,
+  pin(x - 18, y, x, y), pin(x - 18, y + 40, x, y + 40),
+  text(x - 9, y - 4, '1', { size: 9, fill: INK.pin, anchor: 'middle' }), text(x - 9, y + 36, '2', { size: 9, fill: INK.pin, anchor: 'middle' }),
+  text(x - 35, y - 21, ref, { anchor: 'middle' }),
+].join('');
+
+const supply = (x, y, name) => [line(x, y, x, y - 12, INK.part), `<path d="M${x - 5} ${y - 9} L${x} ${y - 17} L${x + 5} ${y - 9}" fill="none" stroke="${INK.part}" stroke-width="1.5"/>`, text(x, y - 22, name, { anchor: 'middle' })].join('');
+
+const ground = (x, y, name = 'GND') => [line(x, y, x, y + 9, INK.part), `<path d="M${x - 9} ${y + 9} H${x + 9} L${x} ${y + 18} Z" fill="none" stroke="${INK.part}" stroke-width="1.5" stroke-linejoin="round"/>`, text(x, y + 31, name, { anchor: 'middle' })].join('');
+
+const flag = (x, y, down = false) => {
+  const d = down ? 1 : -1;
+  return [line(x, y, x, y + 9 * d, INK.part), `<path d="M${x} ${y + 9 * d} l-7 ${7 * d} l7 ${7 * d} l7 ${-7 * d} Z" fill="none" stroke="${INK.part}" stroke-width="1.5" stroke-linejoin="round"/>`, text(x, y + (down ? 36 : -28), 'PWR_FLAG', { anchor: 'middle', size: 10 })].join('');
+};
+
+const label = (x, y, name) => text(x, y - 4, name, { fill: INK.label, size: 11 });
+
+const marker = (x, y, colour) => `<path d="M${x} ${y} l4 -15 l3.5 5 l9 -7 l2.5 3 l-9 7 l5 3.5 Z" fill="${colour}" stroke="#fff" stroke-width="0.8"/>`;
+
+const sheet = (width, height, body, title) => {
+  const dots = `<pattern id="grid-${width}-${height}" width="10" height="10" patternUnits="userSpaceOnUse"><rect x="0" y="0" width="1" height="1" fill="${INK.grid}"/></pattern>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} ${height}" role="img" aria-label="${esc(title)}"><defs>${dots}</defs><rect width="${width}" height="${height}" fill="${INK.paper}"/><rect width="${width}" height="${height}" fill="url(#grid-${width}-${height})"/>${body}</svg>`;
+};
+return { INK, esc, text, line, wire, dot, looseWire, loosePin, pin, resistor, led, connector, supply, ground, flag, label, marker, sheet };
+})();
+
+// src/draw/figures.js
+const module6 = (() => {
+// The still pictures in the lessons. Each entry: the SVG and a caption.
+
+const { INK, sheet, text, wire, dot, resistor, led, connector, supply, ground, flag, label, line, pin, loosePin, looseWire } = module5;
+
+/** The LED circuit. Used by the lessons and by the first board. */
+function ledCircuit({ flags = true, title = 'LED circuit: header J1, resistor R1, LED D1' } = {}) {
+  return sheet(420, 210, [
+    connector(80, 80, 'J1'), wire([80, 80], [150, 80]), resistor(150, 80, 'R1', '330'), wire([210, 80], [280, 80]), led(280, 80, 'D1', 'LED'),
+    wire([340, 80], [370, 80], [370, 150], [100, 150], [100, 120], [80, 120]),
+    supply(94, 80, '+5V'), dot(94, 80), ground(220, 150), dot(220, 150), label(228, 80, 'LED_A'),
+    flags ? flag(142, 80) + dot(142, 80) + flag(290, 150, true) + dot(290, 150) : '',
+  ].join(''), title);
+}
+
+function workflow() {
+  const box = (x, y, w, head, sub, fill) => `<rect x="${x}" y="${y}" width="${w}" height="52" rx="4" fill="${fill}"/>${text(x + 10, y + 22, head, { fill: '#fff', size: 13, weight: 600 })}${text(x + 10, y + 40, sub, { fill: '#fff', size: 11 })}`;
+  const arrow = (x1, y1, x2, y2) => `${line(x1, y1, x2, y2, '#6b6a63', 1.6)}<circle cx="${x2}" cy="${y2}" r="3.2" fill="#6b6a63"/>`;
+  const red = '#840000', green = '#00663a', blue = '#1f4f86', dark = '#2b2f36';
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 214" role="img" aria-label="The route from schematic to ordered board"><rect width="640" height="214" fill="${INK.paper}"/>${[
+    text(14, 22, 'Schematic Editor', { fill: red, weight: 600, size: 12 }), text(14, 92, 'PCB Editor', { fill: blue, weight: 600, size: 12 }), text(14, 162, 'Factory files', { fill: dark, weight: 600, size: 12 }),
+    box(130, 8, 112, 'Symbols', 'which parts', red), box(256, 8, 112, 'Wires, labels', 'which nets', red), box(382, 8, 112, 'ERC', 'check it', green), box(508, 8, 118, 'Footprints', 'which real part', red),
+    box(130, 78, 112, 'Update PCB', 'F8', blue), box(256, 78, 112, 'Place', 'outline, parts', blue), box(382, 78, 112, 'Route, fill', 'tracks, zones', blue), box(508, 78, 118, 'DRC', 'check it', green),
+    box(130, 148, 112, '3D Viewer', 'look at it', dark), box(256, 148, 112, 'Gerber, drill', 'plot them', dark), box(382, 148, 112, 'Gerber Viewer', 'check it', green), box(508, 148, 118, 'Order', 'board and parts', dark),
+    ...[34, 104, 174].flatMap((y) => [arrow(242, y, 253, y), arrow(368, y, 379, y), arrow(494, y, 505, y)]),
+    line(567, 60, 567, 69, '#6b6a63', 1.6), line(567, 69, 186, 69, '#6b6a63', 1.6), arrow(186, 69, 186, 76),
+    line(567, 130, 567, 139, '#6b6a63', 1.6), line(567, 139, 186, 139, '#6b6a63', 1.6), arrow(186, 139, 186, 146),
+  ].join('')}</svg>`;
+}
+
+function symbols() {
+  return sheet(420, 120, [
+    resistor(30, 60, 'R1', '330'), loosePin(30, 60), loosePin(90, 60),
+    text(60, 104, 'name and value', { anchor: 'middle', size: 10, fill: INK.label }),
+    led(175, 60, 'D1', 'LED'), loosePin(175, 60), loosePin(235, 60),
+    text(205, 104, 'A anode, K cathode', { anchor: 'middle', size: 10, fill: INK.label }),
+    connector(360, 40, 'J1'), loosePin(360, 40), loosePin(360, 80),
+    text(334, 112, 'pin numbers', { anchor: 'middle', size: 10, fill: INK.label }),
+  ].join(''), 'A resistor, an LED and a two-pin connector with open pins');
+}
+
+function labels() {
+  return sheet(420, 130, [
+    resistor(20, 50, 'R1', '330'), wire([80, 50], [150, 50]), label(100, 50, 'LED_A'), looseWire(150, 50),
+    wire([230, 50], [300, 50]), label(240, 50, 'LED_A'), looseWire(230, 50), led(300, 50, 'D1', 'LED'),
+    text(190, 54, 'same net', { anchor: 'middle', fill: INK.label, size: 11, weight: 600 }),
+    text(210, 108, 'No wire between them. The shared name makes the connection.', { anchor: 'middle', fill: INK.label, size: 11 }),
+  ].join(''), 'Two wires with the same label LED_A form one net');
+}
+
+function pwrflag() {
+  const half = (x, withFlag) => [
+    connector(x + 70, 60, 'J1'), wire([x + 70, 60], [x + 170, 60]), supply(x + 98, 60, '+5V'), dot(x + 98, 60),
+    withFlag ? flag(x + 158, 60) + dot(x + 158, 60) : '', wire([x + 70, 100], [x + 98, 100]), ground(x + 98, 100), withFlag ? wire([x + 98, 100], [x + 158, 100]) + flag(x + 158, 100, true) + dot(x + 98, 100) : '',
+  ].join('');
+  return sheet(420, 175, [half(0, false), half(210, true), line(210, 10, 210, 150, INK.grid, 1.5),
+    text(105, 166, 'Two errors: nothing feeds +5V or GND', { anchor: 'middle', fill: INK.error, size: 11 }), text(315, 166, 'No errors', { anchor: 'middle', fill: '#00663a', size: 11 }),
+  ].join(''), 'The same supply without and with PWR_FLAG');
+}
+
+const FIGURES = {
+  workflow: { svg: workflow, caption: 'Read it row by row. Green steps are checks.' },
+  symbols: { svg: symbols, caption: 'Open pins carry a small circle until something is connected.' },
+  labels: { svg: labels, caption: 'Labels connect by name.' },
+  pwrflag: { svg: pwrflag, caption: 'Left: the supply comes from passive connector pins. Right: the flags tell ERC that power arrives here.' },
+  ledcircuit: { svg: ledCircuit, caption: 'The circuit of the first board: 5 V from J1, through R1 and D1, back to ground.' },
+};
+return { ledCircuit, FIGURES };
+})();
+
+// src/labs/connect.js
+const module7 = (() => {
+// What KiCad counts as connected, on a small drawing.
+// Rules from the manual: wires and pins join where their ends coincide exactly,
+// and a junction joins every wire that passes through it. A crossing joins nothing.
+
+const same = (a, b) => a[0] === b[0] && a[1] === b[1];
+
+function onSegment([x, y], [[x1, y1], [x2, y2]]) {
+  return (x2 - x1) * (y - y1) === (y2 - y1) * (x - x1) && x >= Math.min(x1, x2) && x <= Math.max(x1, x2) && y >= Math.min(y1, y2) && y <= Math.max(y1, y2);
+}
+
+/**
+ * wires: [[from, to], …], pins: { name: point }, junctions: [point, …]
+ * Returns the pins grouped into nets, the loose pins and the loose wire ends.
+ */
+function connect({ wires, pins, junctions = [] }) {
+  const names = Object.keys(pins);
+  const parent = [...wires, ...names].map((_, i) => i);
+  const root = (i) => (parent[i] === i ? i : (parent[i] = root(parent[i])));
+  const join = (a, b) => { parent[root(a)] = root(b); };
+  wires.forEach((a, i) => wires.forEach((b, j) => { if (j > i && a.some((p) => b.some((q) => same(p, q)))) join(i, j); }));
+  names.forEach((name, n) => wires.forEach((w, i) => { if (w.some((p) => same(p, pins[name]))) join(i, wires.length + n); }));
+  for (const point of junctions) {
+    const through = wires.flatMap((w, i) => (onSegment(point, w) ? [i] : []));
+    through.slice(1).forEach((i) => join(through[0], i));
+  }
+  const groups = new Map();
+  names.forEach((name, n) => { const r = root(wires.length + n); groups.set(r, [...(groups.get(r) ?? []), name]); });
+  const touched = (p, own) => wires.some((w, i) => i !== own && w.some((q) => same(p, q))) || Object.values(pins).some((q) => same(p, q)) || junctions.some((q) => same(p, q));
+  return {
+    nets: [...groups.values()],
+    loosePins: names.filter((name) => !wires.some((w) => w.some((p) => same(p, pins[name])))),
+    looseEnds: wires.flatMap((w, i) => w.filter((p) => !touched(p, i))),
+  };
+}
+return { onSegment, connect };
+})();
+
+// src/labs/erc.js
+const module8 = (() => {
+// A small electrical rules check for the exercise in the ERC lesson.
+// It follows the rules and default severities in the manual's list of ERC checks.
+// It is not KiCad's checker and knows only the rules below.
+
+const FEEDS_INPUT = new Set(['output', 'bidirectional', 'tristate', 'power output', 'passive']);
+
+/**
+ * symbols: { ref: { pins: { number: type } } }
+ * nets: [{ pins: ['R1.1', …], labels: ['GND', …], looseEnds: 0 }]
+ * noConnect: ['U1.3', …]
+ */
+function checkErc({ symbols, nets, noConnect = [] }) {
+  const found = [];
+  const report = (severity, title, where) => found.push({ severity, title, where });
+  const type = (id) => { const at = id.lastIndexOf('.'); return symbols[id.slice(0, at)].pins[id.slice(at + 1)]; };
+  const name = (net) => net.labels?.[0] ?? `the net at ${net.pins[0]}`;
+
+  for (const ref of Object.keys(symbols)) if (ref.endsWith('?')) report('error', 'Symbol is not annotated', ref);
+
+  const wired = new Set(nets.filter((n) => n.pins.length > 1).flatMap((n) => n.pins));
+  for (const [ref, { pins }] of Object.entries(symbols)) {
+    for (const [number, kind] of Object.entries(pins)) {
+      const id = `${ref}.${number}`;
+      if (noConnect.includes(id)) { if (wired.has(id)) report('warning', 'A pin with a "no connection" flag is connected', id); }
+      else if (!wired.has(id) && kind !== 'unconnected') report('error', 'Pin not connected', id);
+    }
+  }
+  for (const net of nets) {
+    const kinds = net.pins.map(type);
+    if (kinds.includes('power input') && !kinds.includes('power output')) report('error', 'Input Power pin not driven by any Output Power pins', name(net));
+    if (kinds.includes('input') && !kinds.some((k) => FEEDS_INPUT.has(k))) report('error', 'Input pin not driven by any Output pins', name(net));
+    if (kinds.filter((k) => k === 'output' || k === 'power output').length > 1) report('error', 'Conflict problem between pins', name(net));
+    const labels = [...new Set(net.labels ?? [])];
+    if (labels.length > 1) report('warning', 'More than one name given to this bus or net', labels.join(' and '));
+    for (let i = 0; i < (net.looseEnds ?? 0); i++) report('warning', 'Unconnected wire endpoint', name(net));
+  }
+  return found.sort((a, b) => (a.severity === b.severity ? 0 : a.severity === 'error' ? -1 : 1));
+}
+
+/** Faults that the reader can build into the LED circuit. */
+const FAULTS = [
+  { id: 'noflag5', name: 'No PWR_FLAG on +5V' },
+  { id: 'noflaggnd', name: 'No PWR_FLAG on GND' },
+  { id: 'short', name: 'Ground wire stops before the LED' },
+  { id: 'noref', name: 'Resistor has no number (R?)' },
+  { id: 'twonames', name: 'Second label on the LED net' },
+  { id: 'twoflags', name: 'Two PWR_FLAGs on +5V' },
+  { id: 'turned', name: 'LED the wrong way round' },
+];
+
+function ledNetlist(faults) {
+  const on = (id) => faults.has(id);
+  const r = on('noref') ? 'R?' : 'R1';
+  const [near, far] = on('turned') ? ['D1.1', 'D1.2'] : ['D1.2', 'D1.1']; // pin 1 is the cathode, pin 2 the anode
+  const symbols = {
+    J1: { pins: { 1: 'passive', 2: 'passive' } }, [r]: { pins: { 1: 'passive', 2: 'passive' } }, D1: { pins: { 1: 'passive', 2: 'passive' } },
+    '+5V': { pins: { 1: 'power input' } }, GND: { pins: { 1: 'power input' } },
+  };
+  const supply = ['J1.1', '+5V.1', `${r}.1`], ground = ['J1.2', 'GND.1'];
+  const addFlag = (id, net) => { symbols[id] = { pins: { 1: 'power output' } }; net.push(`${id}.1`); };
+  if (!on('noflag5')) addFlag('PWR_FLAG on +5V', supply);
+  if (!on('noflag5') && on('twoflags')) addFlag('Second PWR_FLAG on +5V', supply);
+  if (!on('noflaggnd')) addFlag('PWR_FLAG on GND', ground);
+  if (!on('short')) ground.push(far);
+  return {
+    symbols,
+    nets: [
+      { pins: supply, labels: ['+5V'] },
+      { pins: [`${r}.2`, near], labels: on('twonames') ? ['LED_A', 'LIGHT'] : ['LED_A'] },
+      { pins: ground, labels: ['GND'], looseEnds: on('short') ? 1 : 0 },
+    ],
+  };
+}
+return { checkErc, FAULTS, ledNetlist };
+})();
+
+// src/draw/lab-pictures.js
+const module9 = (() => {
+// Pictures for the exercises that change with the reader's choices.
+
+const { INK, sheet, text, wire, dot, resistor, led, connector, supply, ground, flag, label, marker, line, pin, loosePin, looseWire } = module5;
+
+const NET_COLOURS = ['#1f6fd0', '#c2410c', '#6d28d9', '#0f766e'];
+
+// Which way each pin sticks out, away from its wire.
+const PIN_POINTS = { A: [-14, 0], B: [14, 0], C: [0, -14], D: [0, 14], E: [-14, 0], F: [14, 0] };
+
+/** Crossing wires with pins at the four ends, or a wire end near a pin. */
+function junctionPicture({ wires, pins, junctions }, result) {
+  const colour = (name) => NET_COLOURS[result.nets.findIndex((n) => n.includes(name))];
+  return sheet(420, 190, [
+    ...wires.map((w) => wire(...w)), ...junctions.map(([x, y]) => dot(x, y)),
+    ...Object.entries(pins).map(([name, [x, y]]) => {
+      const [dx, dy] = PIN_POINTS[name];
+      return `${pin(x, y, x + dx, y + dy)}<circle cx="${x + dx * 1.75}" cy="${y + dy * 1.75}" r="11" fill="${colour(name)}"/>${text(x + dx * 1.75, y + dy * 1.75 + 4, name, { anchor: 'middle', fill: '#fff', weight: 600 })}${result.loosePins.includes(name) ? loosePin(x, y) : ''}`;
+    }),
+    ...result.looseEnds.map(([x, y]) => looseWire(x, y)),
+  ].join(''), `Nets: ${result.nets.map((n) => n.join(' with ')).join('; ')}`);
+}
+
+function ercPicture(faults, violations) {
+  const on = (id) => faults.has(id);
+  const spot = { '+5V': [94, 80], GND: [220, 150], 'R?': [180, 73], 'LED_A and LIGHT': [240, 80], 'D1.1': [340, 80], 'D1.2': [340, 80] };
+  const end = on('short') ? [[370, 110], [370, 150]] : [[340, 80], [370, 80], [370, 150]];
+  const used = new Map();
+  return sheet(420, 210, [
+    connector(80, 80, 'J1'), wire([80, 80], [150, 80]), resistor(150, 80, on('noref') ? 'R?' : 'R1', '330'), wire([210, 80], [280, 80]), led(280, 80, 'D1', 'LED', on('turned')),
+    wire(...end, [100, 150], [100, 120], [80, 120]), supply(94, 80, '+5V'), dot(94, 80), ground(220, 150), dot(220, 150),
+    label(228, 80, 'LED_A'), on('twonames') ? text(228, 93, 'LIGHT', { fill: INK.label }) : '',
+    on('noflag5') ? '' : flag(142, 80) + dot(142, 80) + (on('twoflags') ? flag(142, 80, true) : ''),
+    on('noflaggnd') ? '' : flag(290, 150, true) + dot(290, 150),
+    on('short') ? looseWire(370, 110) + loosePin(340, 80) : '',
+    ...violations.map((v) => {
+      const [x, y] = v.title === 'Unconnected wire endpoint' ? [370, 110] : spot[v.where] ?? [30, 30];
+      const n = used.get(`${x}`) ?? 0; used.set(`${x}`, n + 1);
+      return marker(x + n * 14, y, v.severity === 'error' ? INK.error : INK.warn);
+    }),
+  ].join(''), `LED circuit with ${violations.length} markers`);
+}
+return { junctionPicture, ercPicture };
+})();
+
+// src/app/labs.js
+const module10 = (() => {
+// The exercises inside the lessons.
+
+const { el, drawing, rich } = module1;
+const { connect } = module7;
+const { checkErc, ledNetlist, FAULTS } = module8;
+const { junctionPicture, ercPicture } = module9;
+
+const lab = (title, intro, ...parts) => el('section', { class: 'lab' }, el('p', { class: 'lab-title' }, title), el('p', {}, ...rich(intro)), ...parts);
+
+const tick = (label, onchange, checked = false) => {
+  const input = el('input', { type: 'checkbox', checked, onchange: () => onchange(input.checked) });
+  return el('label', { class: 'tick' }, input, el('span', {}, label));
+};
+
+function junctionLab() {
+  const picture = el('div'), says = el('p', { class: 'says', role: 'status' });
+  let joined = false, gap = 0;
+  const draw = () => {
+    const wires = [[[70, 70], [170, 70]], [[120, 40], [120, 150]], [[260, 90], [320 + gap, 90]]];
+    const drawn = { wires, pins: { A: [70, 70], B: [170, 70], C: [120, 40], D: [120, 150], E: [260, 90], F: [340, 90] }, junctions: joined ? [[120, 70]] : [] };
+    const result = connect(drawn);
+    picture.replaceChildren(drawing(junctionPicture(drawn, result)));
+    const nets = result.nets.map((n) => n.join(' + '));
+    says.textContent = `${nets.length} nets: ${nets.join(', ')}.${result.looseEnds.length ? ' The square marks a loose wire end, the circle an open pin.' : ''}`;
+  };
+  const slider = el('input', { type: 'range', min: '0', max: '20', step: '5', value: '0', 'aria-label': 'Length of the wire from E to F', oninput: () => { gap = Number(slider.value); draw(); } });
+  draw();
+  return lab('Exercise: does it connect?', 'Pins with the same colour are on one net. Add the junction on the left, then stretch the wire on the right until it reaches pin F.',
+    picture, says, el('div', { class: 'row' }, tick('Junction at the crossing', (on) => { joined = on; draw(); }), el('label', { class: 'slide' }, 'Stretch wire E ', slider)));
+}
+
+function ercLab() {
+  const faults = new Set(['noflag5', 'noflaggnd']);
+  const picture = el('div'), list = el('ul', { class: 'violations' }), says = el('p', { class: 'says', role: 'status' });
+  const boxes = new Map();
+  const draw = () => {
+    const found = checkErc(ledNetlist(faults));
+    picture.replaceChildren(drawing(ercPicture(faults, found)));
+    const errors = found.filter((v) => v.severity === 'error').length, warnings = found.length - errors;
+    list.replaceChildren(...found.map((v) => el('li', { class: v.severity }, el('b', {}, v.severity === 'error' ? 'Error' : 'Warning'), ` ${v.title} (${v.where})`)));
+    says.textContent = `${errors} ${errors === 1 ? 'error' : 'errors'}, ${warnings} ${warnings === 1 ? 'warning' : 'warnings'}.${!found.length && faults.has('turned') ? ' The LED is the wrong way round and will stay dark, and the check has no way to know.' : ''}`;
+  };
+  const set = (id, on) => {
+    if (on) faults.add(id); else faults.delete(id);
+    const other = { noflag5: 'twoflags', twoflags: 'noflag5' }[id]; // one flag cannot be missing and doubled
+    if (on && other && faults.delete(other)) boxes.get(other).checked = false;
+    draw();
+  };
+  const choices = FAULTS.map(({ id, name }) => { const t = tick(name, (on) => set(id, on), faults.has(id)); boxes.set(id, t.querySelector('input')); return t; });
+  draw();
+  return lab('Exercise: break the circuit', 'Tick a fault and see what the check reports. Then clear the list one line at a time. The last fault is the interesting one.',
+    picture, el('fieldset', { class: 'faults' }, el('legend', {}, 'Faults'), ...choices), says, list,
+    el('p', { class: 'small' }, 'This is a small checker written for this page. It follows the rules in the KiCad manual but is not KiCad\'s own.'));
+}
+
+const LABS = { junction: junctionLab, erc: ercLab };
+return { lab, tick, LABS };
+})();
+
+// src/app/lesson-view.js
+const module11 = (() => {
+// One lesson as a page.
+
+const { el, rich, drawing, keycaps, menu } = module1;
+const { FIGURES } = module6;
+const { LABS } = module10;
+const { LESSONS, MODULES } = module3;
+
+function block(b) {
+  if (b.h) return el('h2', {}, b.h);
+  if (b.p) return el('p', {}, ...rich(b.p));
+  if (b.warn) return el('p', { class: 'warn' }, ...rich(b.warn));
+  if (b.ul) return el('ul', {}, ...b.ul.map((x) => el('li', {}, ...rich(x))));
+  if (b.table) return tableOf(b.table);
+  if (b.fig) return figure(b.fig);
+  if (b.lab) return LABS[b.lab]();
+  throw new Error(`unknown block ${Object.keys(b)}`);
+}
+
+function tableOf({ head, rows }) {
+  return el('div', { class: 'scroll', tabindex: '0', role: 'region', 'aria-label': `Table: ${head.join(', ')}` }, el('table', {}, el('thead', {}, el('tr', {}, ...head.map((h) => el('th', { scope: 'col' }, h)))), el('tbody', {}, ...rows.map((r) => el('tr', {}, ...r.map((c) => el('td', {}, ...rich(c))))))));
+}
+
+function figure(id) {
+  const { svg, caption } = FIGURES[id];
+  return el('figure', {}, drawing(svg()), el('figcaption', {}, caption));
+}
+
+/** A tickable list of things to do in KiCad itself. */
+function stepList(steps, isDone, setDone) {
+  return el('ol', { class: 'steps' }, ...steps.map((s, i) => {
+    const input = el('input', { type: 'checkbox', checked: isDone(i), onchange: () => setDone(i, input.checked) });
+    return el('li', {}, el('label', {}, input, el('span', { class: 'do' }, ...rich(s.do))),
+      s.key || s.menu ? el('p', { class: 'how' }, s.menu ? menu(s.menu) : null, s.menu && s.key ? ' or ' : null, s.key ? keycaps(s.key) : null) : null,
+      s.why ? el('p', { class: 'why' }, ...rich(s.why)) : null,
+      s.see ? el('p', { class: 'see' }, el('b', {}, 'You should see: '), ...rich(s.see)) : null);
+  }));
+}
+
+function lessonView(lesson, app) {
+  const { store } = app;
+  const at = LESSONS.indexOf(lesson), next = LESSONS[at + 1], before = LESSONS[at - 1];
+  const module = MODULES.find((m) => m.id === lesson.module);
+  return [
+    el('p', { class: 'where' }, `${module.title}, lesson ${at + 1} of ${LESSONS.length}`),
+    el('h1', { tabindex: '-1' }, lesson.title),
+    el('p', { class: 'purpose' }, ...rich(lesson.purpose)),
+    el('div', { class: 'goals' }, el('p', {}, 'After this lesson you can:'), el('ul', {}, ...lesson.goals.map((g) => el('li', {}, g)))),
+    ...lesson.blocks.map(block),
+    el('h2', {}, 'Common mistakes'),
+    el('div', { class: 'mistakes' }, ...lesson.mistakes.map((m) => el('details', {}, el('summary', {}, ...rich(m.what)), m.see ? el('p', {}, el('b', {}, 'What happens: '), ...rich(m.see)) : null, el('p', {}, el('b', {}, 'Do this: '), ...rich(m.fix))))),
+    el('h2', {}, 'Now do it in KiCad'),
+    el('p', {}, 'This page cannot see your KiCad. Tick each step yourself when it is done.'),
+    stepList(lesson.steps, (i) => Boolean(store.progress.steps[`${lesson.id}/${i}`]), (i, on) => {
+      if (on) store.progress.steps[`${lesson.id}/${i}`] = true; else delete store.progress.steps[`${lesson.id}/${i}`];
+      app.saved();
+    }),
+    el('p', { class: 'sources' }, 'Checked against: ', ...lesson.sources.flatMap((s, i) => [i ? '; ' : '', el('a', { href: s.url, target: '_blank', rel: 'noopener noreferrer' }, s.title)]), '. These links open the official manual and need the internet.'),
+    el('nav', { class: 'turn', 'aria-label': 'Next and previous lesson' },
+      before ? el('a', { href: `#/lesson/${before.id}` }, `Back: ${before.title}`) : el('span'),
+      next ? el('a', { class: 'button', href: `#/lesson/${next.id}` }, `Next: ${next.title}`) : el('a', { class: 'button', href: '#/' }, 'Back to the course')),
+  ];
+}
+return { tableOf, figure, stepList, lessonView };
+})();
+
+// src/app/main.js
+const module12 = (() => {
+// Starts the page and shows the right part for the address after the #.
+
+const { el, rich } = module1;
+const { LESSONS, MODULES, lessonsOf, lessonById } = module3;
+const { openStore, lessonState } = module4;
+const { lessonView } = module11;
+
+let storage;
+try { storage = window.localStorage; } catch { storage = { getItem() { throw new Error('no storage'); }, setItem() { throw new Error('no storage'); } }; }
+
+const $ = (id) => document.getElementById(id);
+const app = { store: openStore(storage), saved, go: (hash) => { location.hash = hash; }, show };
+
+function saved() {
+  app.store.save();
+  $('notice').hidden = app.store.saving;
+  drawTrack();
+}
+
+const STATE = { done: 'done', begun: 'started', new: 'not started' };
+
+/** The course as a track with one pad per lesson. Copper fills in as lessons are done. */
+function track(current) {
+  return MODULES.map((m) => el('section', { class: 'module' }, el('h2', {}, m.title), el('ol', { class: 'track' }, ...lessonsOf(m.id).map((l) => {
+    const state = lessonState(app.store.progress, l.id);
+    return el('li', { class: state }, el('a', { href: `#/lesson/${l.id}`, 'aria-current': l.id === current ? 'page' : undefined }, l.title, el('span', { class: 'hush' }, `, ${STATE[state]}`)));
+  }))));
+}
+
+const currentLesson = () => location.hash.match(/^#\/lesson\/([\w-]+)$/)?.[1];
+function drawTrack() { $('track').replaceChildren(...track(currentLesson())); }
+
+function home() {
+  const next = LESSONS.find((l) => lessonState(app.store.progress, l.id) !== 'done') ?? LESSONS[0];
+  const begun = LESSONS.some((l) => lessonState(app.store.progress, l.id) !== 'new');
+  return [
+    el('h1', { tabindex: '-1' }, 'Learn to make a circuit board with KiCad 10'),
+    el('p', { class: 'purpose' }, 'Read a short lesson here, do the same step in KiCad on your PC, then come back and test yourself.'),
+    el('p', {}, el('a', { class: 'button', href: `#/lesson/${next.id}` }, begun ? `Continue: ${next.title}` : `Start: ${next.title}`)),
+    el('p', { class: 'warn' }, ...rich('This page teaches KiCad. It is **not** KiCad and cannot open or check your files. You need KiCad 10 itself, which is free from kicad.org.')),
+    ...MODULES.map((m) => el('section', {}, el('h2', {}, m.title), el('p', {}, m.about), el('ol', { class: 'track' }, ...lessonsOf(m.id).map((l) => {
+      const state = lessonState(app.store.progress, l.id);
+      return el('li', { class: state }, el('a', { href: `#/lesson/${l.id}` }, l.title, el('span', { class: 'hush' }, `, ${STATE[state]}`)));
+    })))),
+  ];
+}
+
+const missing = () => [el('h1', { tabindex: '-1' }, 'There is nothing at this address'), el('p', {}, el('a', { class: 'button', href: '#/' }, 'Go to the course'))];
+
+const PAGES = { '': home };
+
+function show(focus = true) {
+  const lesson = lessonById(currentLesson());
+  const name = location.hash.replace(/^#\/?/, '');
+  const parts = lesson ? lessonView(lesson, app) : (PAGES[name] ?? missing)(app);
+  $('main').replaceChildren(...parts);
+  document.body.classList.toggle('reading', Boolean(lesson));
+  const title = $('main').querySelector('h1');
+  document.title = `${title.textContent} | KiCad companion`;
+  for (const a of document.querySelectorAll('header nav a')) {
+    const here = a.getAttribute('href') === `#/${name}` || (lesson && a.getAttribute('href') === '#/');
+    if (here) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
+  }
+  drawTrack();
+  window.scrollTo(0, 0);
+  if (focus) title.focus({ preventScroll: true });
+}
+
+window.addEventListener('hashchange', () => show());
+$('notice').hidden = app.store.saving;
+show(false);
+return {  };
+})();
+
+</script>
+</body>
+</html>
