@@ -49,9 +49,27 @@ export function openStore(storage) {
       try { storage.setItem(STORAGE_KEY, JSON.stringify(store.progress)); saving = true; } catch { saving = false; }
       return saving;
     },
+    /** Takes over what another tab saved. Returns whether there was something to take over. */
+    reload() {
+      if (!saving) return false; // what is on this page is newer and could not be saved
+      try {
+        const text = storage.getItem(STORAGE_KEY);
+        if (text === null || text === JSON.stringify(store.progress)) return false;
+        const next = cleanProgress(JSON.parse(text));
+        if (next) store.progress = next;
+        return Boolean(next);
+      } catch { return false; }
+    },
     replace(next) { store.progress = next; return store.save(); },
   };
   return store;
+}
+
+const FILE = 'KiCad companion progress';
+export const toFile = (progress) => JSON.stringify({ file: FILE, ...progress }, null, 1);
+/** The progress in a saved file, or null if the text is something else. */
+export function fromFile(text) {
+  try { const raw = JSON.parse(text); return raw?.file === FILE ? cleanProgress(raw) : null; } catch { return null; }
 }
 
 export const quizPassed = (progress, id) => { const q = progress.quiz[id]; return Boolean(q) && q.best / q.of >= PASS; };

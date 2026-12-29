@@ -77,5 +77,9 @@ function show(focus = true) {
 if (app.store.fresh && /^Mac/.test(navigator.platform ?? '')) app.store.progress.settings.mac = true;
 useSettings(app.store.progress.settings);
 window.addEventListener('hashchange', () => show());
+// A second tab may have saved something in the meantime.
+const catchUp = () => { if (app.store.reload()) { useSettings(app.store.progress.settings); drawTrack(); } };
+window.addEventListener('storage', catchUp);
+window.addEventListener('focus', catchUp);
 $('notice').hidden = app.store.saving;
 show(false);

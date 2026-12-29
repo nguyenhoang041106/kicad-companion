@@ -8,7 +8,7 @@ export const QUIZZES = {
     ['What is a net?', 'A set of pins that are electrically connected', ['A single wire between exactly two pins', 'All tracks on one copper layer', 'The outline of the board'], 'A net can join any number of pins, with wires, labels or power symbols.'],
     ['Which check looks at the schematic?', 'ERC', ['DRC', 'The Gerber Viewer', 'The 3D Viewer'], 'ERC is the electrical rules check. DRC looks at the board.'],
     ['What are the thin ratsnest lines on a new board?', 'Connections that still need copper', ['Tracks that are too thin', 'Printed lines on the silkscreen', 'Collisions between parts'], 'Each line stands for a connection from the schematic that has no copper yet.'],
-    ['A symbol and its footprint number the pins differently. What does KiCad do?', 'It connects the wrong pads and says nothing', ['It reports an ERC error', 'It renumbers the footprint', 'It refuses to update the board until you fix it'], 'Numbers are all it has to go by. Only you and the datasheet can catch this.'],
+    ['A symbol and its footprint use the same pin numbers, but in a different order. What does KiCad do?', 'It connects the wrong pads and says nothing', ['It reports an ERC error', 'It renumbers the footprint', 'It refuses to update the board until you fix it'], 'Numbers are all it has to go by. Only you and the datasheet can catch this.'],
   ),
   project: set(
     ['Which file holds the board?', '`.kicad_pcb`', ['`.kicad_sch`', '`.kicad_pro`', '`.kicad_brd`'], '`.kicad_sch` is the schematic and `.kicad_pro` holds the project settings.'],

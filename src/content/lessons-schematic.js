@@ -15,7 +15,7 @@ export const SCHEMATIC_LESSONS = [
       { p: 'You draw every circuit twice. The **schematic** says which pin connects to which pin and nothing about size or place. The **board layout** says where the real copper goes. KiCad keeps the two linked, and most of its checks exist to catch the moment they stop agreeing.' },
       { h: 'Symbol and footprint' },
       { p: 'A **symbol** is the drawing of a part in the schematic. It has pins with numbers. A **footprint** is the copper pads, holes and outline for the real part on the board. Its pads have numbers too. KiCad joins the two by number only: symbol pin 1 goes to footprint pad 1.' },
-      { warn: 'If the numbering of a symbol does not suit its footprint, KiCad connects the wrong pads without complaint. No rules check can know which leg of your LED is the cathode.' },
+      { warn: 'If the numbering of a symbol does not suit its footprint, KiCad connects the wrong pads without complaint, as long as both use the same numbers. No rules check can know which leg of your LED is the cathode.' },
       { h: 'Nets' },
       { p: 'A **net** is a set of pins that are electrically connected. You create nets in the schematic with wires, labels and power symbols. On the board, a net starts as thin lines between pads, the **ratsnest**, and every line has to be replaced by copper.' },
       { h: 'The checks along the way' },
@@ -49,7 +49,7 @@ export const SCHEMATIC_LESSONS = [
     ],
     steps: [
       { do: 'Create a project with the Default template. Keep "Create a new folder for the project" ticked.', menu: 'File > New Project', see: 'A new folder with the project in it.' },
-      { do: 'Check the backup settings.', menu: 'Preferences > Preferences… > Common > Project Backup', see: 'How often KiCad saves a backup, and how many it keeps.' },
+      { do: 'Check the backup settings. On a Mac, Preferences is in the **KiCad** menu.', menu: 'Preferences > Preferences… > Common > Project Backup', see: 'How often KiCad saves a backup, and how many it keeps.' },
       { do: 'Open the Schematic Editor and fill in the title and paper size.', menu: 'File > Page Settings…', see: 'Your title in the corner of the drawing sheet.' },
       { do: 'If the mouse feels wrong, change what the wheel and the buttons do.', menu: 'Preferences > Preferences… > Mouse and Touchpad' },
     ],
@@ -79,6 +79,7 @@ export const SCHEMATIC_LESSONS = [
       { do: 'Point at the resistor and give it the value 330.', key: 'V' },
       { do: 'Rotate it so that it lies flat.', key: 'R' },
       { do: 'Add `Device:LED` and open its properties.', key: 'E', see: 'Its fields: reference, value, footprint, datasheet.' },
+      { do: 'Add the 5 V connector, `Connector:Conn_01x02_Pin`, and two `Mechanical:MountingHole` for the screws.', key: 'A', see: 'Five symbols. They are all you need for the LED board in the later lessons.' },
     ],
     mistakes: [
       { what: 'Using a similar symbol because the exact chip is missing from the library.', see: 'Nothing at first. The board comes back with pins swapped.', fix: 'Compare every pin number with the datasheet, or draw your own symbol.' },
@@ -137,7 +138,8 @@ export const SCHEMATIC_LESSONS = [
       { p: 'You do not need buses for a first board. They start to pay off when you wire a display or a memory chip.' },
     ],
     steps: [
-      { do: 'Place `GND` on the cathode side of the LED.', key: 'P', see: 'The ground symbol, joined to the pin or to a wire.' },
+      { do: 'Place `+5V` at pin 1 of the connector and at the free end of the resistor.', key: 'P', see: 'Two symbols with the same name. They are one net without a wire between them.' },
+      { do: 'Place `GND` at the cathode of the LED and at pin 2 of the connector.', key: 'P', see: 'The ground symbols, joined to the pins or to a wire.' },
       { do: 'Name the net between resistor and LED `LED_A`.', key: 'L', see: 'The name on the wire. The board will use it too.' },
       { do: 'Click the wire and read the message panel at the bottom of the window.', see: 'The net name and its net class.' },
     ],

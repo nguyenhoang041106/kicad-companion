@@ -69,7 +69,7 @@ export const SHORTCUTS = [
     ['+', 'Next layer', 2],
     ['-', 'Previous layer', 2],
     ['Backspace', 'Undo the last segment', 1, 'while routing'],
-    ['End', 'Finish the route', 2, 'while routing'],
+    ['F', 'Let KiCad finish the track', 2, 'while routing'],
     ['/', 'Switch track posture', 2, 'while routing'],
     ['W', 'Switch to the next track width', 2],
     ['Shift+W', 'Switch to the previous track width', 3],
@@ -140,4 +140,4 @@ export const SHORTCUTS = [
 ];
 
 /** Commands that have no hotkey until the user sets one. */
-export const NO_HOTKEY = ['Annotate Schematic…', 'Assign Footprints…', 'Electrical Rules Checker', 'Design Rules Checker', 'Generate Bill of Materials…', 'Schematic Setup…', 'Board Setup…', 'Draw Rectangles', 'Zone Manager…', 'Plot…', 'Gerbers (.gbr)…', 'Drill Files (.drl)…'];
+export const NO_HOTKEY = ['Annotate Schematic…', 'Assign Footprints…', 'Electrical Rules Checker', 'Design Rules Checker', 'Generate Bill of Materials…', 'Schematic Setup…', 'Board Setup…', 'Draw Rectangles', 'Zone Manager', 'Plot…', 'Gerbers (.gbr)…', 'Drill Files (.drl)…'];

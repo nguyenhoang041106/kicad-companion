@@ -29,6 +29,8 @@ const MODIFIERS = new Set(['Control', 'Shift', 'Alt', 'Meta', 'AltGraph', 'CapsL
 export function comboOf(event, mac = false) {
   const code = event.code ?? '';
   let name = NAMES[event.key] ?? event.key;
+  // Where AltGr types a symbol, browsers may report it as Ctrl and Alt together.
+  if (/^[^\p{L}\d ]$/u.test(name) && event.getModifierState?.('AltGraph')) return name;
   const letter = code.match(/^Key([A-Z])$/)?.[1], digit = code.match(/^Digit(\d)$/)?.[1];
   // The physical key helps where Alt, another script or a typing aid changes the letter.
   if (letter && !/^[a-z]$/i.test(name)) name = letter;
@@ -36,8 +38,9 @@ export function comboOf(event, mac = false) {
   if (MODIFIERS.has(name)) return null;
   if (/^[a-z]$/.test(name)) name = name.toUpperCase();
   const symbol = name.length === 1 && !/[A-Z0-9]/.test(name); // for ~ or + the Shift key is part of typing it
-  const ctrl = mac ? event.metaKey : event.ctrlKey;
-  return `${ctrl ? 'Ctrl+' : ''}${event.altKey ? 'Alt+' : ''}${event.shiftKey && !symbol ? 'Shift+' : ''}${name}`;
+  const ctrl = mac ? event.metaKey : event.ctrlKey, other = mac ? event.ctrlKey : event.metaKey;
+  // KiCad knows one of Ctrl and Cmd. The other one is never part of an answer.
+  return `${other ? (mac ? 'Control+' : 'Win+') : ''}${ctrl ? 'Ctrl+' : ''}${event.altKey ? 'Alt+' : ''}${event.shiftKey && !symbol ? 'Shift+' : ''}${name}`;
 }
 
 const parts = (combo) => { const keys = combo.split(/(?<=.)\+(?=.)/); return [...keys.slice(0, -1).sort(), keys.at(-1)].join('+'); };

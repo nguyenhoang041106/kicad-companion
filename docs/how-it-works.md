@@ -38,7 +38,7 @@ The page reads the key from the browser event. For letters it falls back to the 
 A wrong hotkey in a lesson is a bug that no program would notice. All keys and menus stand in two lists typed from the manual, and a test fails if a lesson uses one that is not there.
 
 **What does your DRC miss compared with KiCad?**
-Almost everything that needs real shapes: polygons, arcs, solder mask, courtyards, annular rings, rules per net class. It has seven faults to show and is meant for learning.
+Almost everything that needs real shapes: polygons, arcs, solder mask, courtyards, rules per net class. It has seven faults to show and is meant for learning.
 
 **Why does a clean DRC not mean a good board?**
 It compares the drawing with rules. It cannot know that a screw head touches a track, that a part has other pins, or that the LED is turned round.

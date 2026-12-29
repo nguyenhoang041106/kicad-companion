@@ -82,9 +82,9 @@ function widthLab() {
   const v = { amps: 1, rise: 10, ounces: 1, inner: false };
   const says = el('p', { class: 'says', role: 'status' }), more = el('p');
   const draw = () => {
-    const width = trackWidth(v), milliohm = trackResistance({ width, length: 100, ounces: v.ounces }) * 1000;
-    says.textContent = `At least ${width.toFixed(2)} mm wide`;
-    more.textContent = `A track of that width and 100 mm length has about ${milliohm.toFixed(0)} mΩ and loses about ${(milliohm * v.amps).toFixed(0)} mV at ${v.amps.toFixed(1)} A.`;
+    const width = trackWidth(v), shown = Math.max(width, 0.15), milliohm = trackResistance({ width: shown, length: 100, ounces: v.ounces }) * 1000;
+    says.textContent = width < 0.15 ? 'The heat allows less than 0.15 mm. Use the smallest width your maker accepts, or wider.' : `At least ${width.toFixed(2)} mm wide`;
+    more.textContent = `A track of ${shown.toFixed(2)} mm width and 100 mm length has about ${milliohm.toFixed(0)} mΩ and loses about ${(milliohm * v.amps).toFixed(0)} mV at ${v.amps.toFixed(1)} A.`;
   };
   const set = (key) => (x) => { v[key] = x; draw(); };
   draw();

@@ -180,3 +180,4 @@ input[type='search'] { font: inherit; color: var(--ink); background: var(--panel
 .picker .tick span { white-space: nowrap; }
 .glossary dt { font-weight: 600; margin-top: .8rem; }
 .glossary dd { margin: 0; }
+fieldset:disabled { opacity: .5; }

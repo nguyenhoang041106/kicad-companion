@@ -93,12 +93,14 @@ export function trainer(app) {
   }
   fill();
   ready();
-  const change = (key) => (value) => { chosen[key] = value; ready(); };
+  const level = picker('level', 'How much', LEVELS, chosen.level, (value) => change('level')(value));
+  const change = (key) => (value) => { chosen[key] = value; level.disabled = chosen.editor === 'view3d'; ready(); };
+  level.disabled = chosen.editor === 'view3d'; // six cards, always all of them
   return [
     el('h1', { tabindex: '-1' }, 'Shortcut trainer'),
     el('p', { class: 'purpose' }, 'Rounds of up to 12 cards. What you miss comes back in the same round and again today. What you know comes back after 1, 3, 7, 14 and 30 days.'),
     picker('deck', 'Editor', DECKS, chosen.editor, change('editor')),
-    picker('level', 'How much', LEVELS, chosen.level, change('level')),
+    level,
     picker('mode', 'Answer by', [[true, 'pressing the key'], [false, 'choosing from four']], chosen.press, change('press')),
     stage,
     el('p', { class: 'small' }, 'A browser keeps some keys for itself, for example Ctrl+T. Those cards always give you four answers.'),

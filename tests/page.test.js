@@ -267,8 +267,10 @@ test('progress goes to a file and comes back', async () => {
     input.dispatchEvent(new other.window.Event('change'));
     await new Promise((r) => setTimeout(r, 10));
   };
-  for (const bad of ['', '[]', '{"version":2}', 'hello']) { await give(bad); assert.match(other.text('#main .says'), /Nothing was changed/); }
+  for (const bad of ['', '[]', 'null', '{"version":2}', '{"version":1,"name":"another app"}', 'hello']) { await give(bad); assert.match(other.text('#main .says'), /Nothing was changed/); }
   await give(text);
+  assert.equal(other.progress === undefined || other.kept.has('kicad-companion-1'), false); // not before the yes
+  other.button('Replace my progress').click();
   assert.match(other.text('#main .says'), /^Opened x\.json/);
   assert.equal(other.progress().steps['erc/0'], true);
   other.button('Delete progress').click();
@@ -295,4 +297,26 @@ test('every page opens without errors, loads nothing and has one heading', () =>
     for (const a of page.all('#main a[href^="#/lesson/"]')) assert.ok(LESSONS.some((l) => a.getAttribute('href') === `#/lesson/${l.id}`), a.getAttribute('href'));
   }
   assert.deepEqual([page.errors, page.loads], [[], []]);
+});
+
+test('two tabs do not undo each other', () => {
+  const page = openPage({ hash: '#/lesson/erc' });
+  page.tick(page.one('.steps input'), true);
+  const other = page.progress(); other.steps['drc/0'] = true; // saved by a second tab
+  page.kept.set('kicad-companion-1', JSON.stringify(other));
+  page.window.dispatchEvent(new page.window.Event('focus'));
+  page.tick(page.all('.steps input')[1], true);
+  assert.deepEqual(Object.keys(page.progress().steps).sort(), ['drc/0', 'erc/0', 'erc/1']);
+});
+
+test('the 3D deck has no levels, and the calculator suggests no hair-thin track', () => {
+  const page = openPage({ hash: '#/shortcuts' });
+  const level = () => page.all('fieldset').find((f) => f.textContent.startsWith('How much'));
+  assert.equal(level().disabled, false);
+  page.tick(page.all('.tick').find((l) => l.textContent === '3D Viewer').querySelector('input'), true);
+  assert.equal(level().disabled, true);
+  page.go('#/lesson/boardsetup');
+  const amps = page.all('.lab input[type=range]').find((i) => i.max === '5');
+  amps.value = '0.1'; amps.dispatchEvent(new page.window.Event('input', { bubbles: true }));
+  assert.match(page.text('#main'), /less than 0\.15 mm/);
 });

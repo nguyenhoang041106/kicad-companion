@@ -13,7 +13,7 @@ export const BOARD_LESSONS = [
     blocks: [
       { fig: 'footprint' },
       { h: 'Four ways to assign' },
-      { ul: ['**One symbol:** put the mouse on it and press [[F]], or open its properties with [[E]] and click the library icon in the Footprint field.', '**While placing:** pick the footprint in the symbol chooser.', '**All symbols in a list:** {Tools > Assign Footprints…}. Libraries are on the left, your symbols in the middle, matching footprints on the right. Double-click a footprint to assign it, and the tool moves to the next symbol without one.', '**As a table:** {Tools > Edit Symbol Fields…}, good for ten equal resistors.'] },
+      { ul: ['**One symbol:** put the mouse on it and press [[F]], or open its properties with [[E]] and click the library icon in the Footprint field.', '**While placing:** pick the footprint in the symbol chooser.', '**All symbols in a list:** {Tools > Assign Footprints…}. Libraries are on the left, your symbols in the middle, matching footprints on the right. Double-click a footprint to assign it, and the tool moves to the next symbol without one.', '**As a table:** {Tools > Edit Symbol Fields…} (also called Bulk Edit Symbol Fields), good for ten equal resistors.'] },
       { p: 'If the right-hand list in Assign Footprints is empty, a filter is hiding everything. The buttons at the top switch the filters for the symbol, the pin count and the library.' },
       { h: 'Reading the name' },
       { table: { head: ['Name', 'Meaning'], rows: [
@@ -105,7 +105,7 @@ export const BOARD_LESSONS = [
     goals: ['Route a track and change layers with a via', 'Pick the router mode that suits the job', 'Know what a neat track looks like'],
     blocks: [
       { h: 'One track' },
-      { p: 'Pick the layer `F.Cu`, point at a pad and press [[X]]. Click to fix a corner. Click the target pad to finish, or press [[End]] and let KiCad finish the last bit. [[Backspace]] takes back the last piece, [[/]] flips the bend.' },
+      { p: 'Pick the layer `F.Cu`, point at a pad and press [[X]]. Click to fix a corner. Click the target pad to finish, or press [[F]] and let KiCad try the rest on its own. [[Backspace]] takes back the last piece, [[/]] flips the bend.' },
       { h: 'Vias' },
       { p: 'A **via** is a plated hole that takes a track to another layer. Press [[V]] while routing, click, and carry on in the other layer. A part with legs is already a connection between the layers, so you do not need a via next to its pad.' },
       { h: 'Three router modes' },
@@ -187,7 +187,7 @@ export const BOARD_LESSONS = [
       { ul: ['A footprint that does not match the part', 'A track under a screw head', 'A connector that faces the wrong way', 'Text that you can no longer read once the part is soldered in'] },
     ],
     steps: [
-      { do: 'Run DRC with both options ticked.', menu: 'Inspect > Design Rules Checker', see: 'On the LED board: nothing in Violations and Unconnected Items.' },
+      { do: 'Run DRC with both options ticked.', menu: 'Inspect > Design Rules Checker', see: 'On the LED board: no errors, and nothing under Unconnected Items. A warning about text at the board edge can come from the names of the mounting holes.' },
       { do: 'Break something on purpose, for example delete a track, and run it again.', see: 'One line under Unconnected Items.' },
       { do: 'Undo it.', key: 'Ctrl+Z' },
       { do: 'Print the board on paper at 1:1 and put the real parts on it.' },

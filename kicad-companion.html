@@ -188,6 +188,7 @@ input[type='search'] { font: inherit; color: var(--ink); background: var(--panel
 .picker .tick span { white-space: nowrap; }
 .glossary dt { font-weight: 600; margin-top: .8rem; }
 .glossary dd { margin: 0; }
+fieldset:disabled { opacity: .5; }
 </style>
 </head>
 <body>
@@ -283,7 +284,7 @@ const SCHEMATIC_LESSONS = [
       { p: 'You draw every circuit twice. The **schematic** says which pin connects to which pin and nothing about size or place. The **board layout** says where the real copper goes. KiCad keeps the two linked, and most of its checks exist to catch the moment they stop agreeing.' },
       { h: 'Symbol and footprint' },
       { p: 'A **symbol** is the drawing of a part in the schematic. It has pins with numbers. A **footprint** is the copper pads, holes and outline for the real part on the board. Its pads have numbers too. KiCad joins the two by number only: symbol pin 1 goes to footprint pad 1.' },
-      { warn: 'If the numbering of a symbol does not suit its footprint, KiCad connects the wrong pads without complaint. No rules check can know which leg of your LED is the cathode.' },
+      { warn: 'If the numbering of a symbol does not suit its footprint, KiCad connects the wrong pads without complaint, as long as both use the same numbers. No rules check can know which leg of your LED is the cathode.' },
       { h: 'Nets' },
       { p: 'A **net** is a set of pins that are electrically connected. You create nets in the schematic with wires, labels and power symbols. On the board, a net starts as thin lines between pads, the **ratsnest**, and every line has to be replaced by copper.' },
       { h: 'The checks along the way' },
@@ -317,7 +318,7 @@ const SCHEMATIC_LESSONS = [
     ],
     steps: [
       { do: 'Create a project with the Default template. Keep "Create a new folder for the project" ticked.', menu: 'File > New Project', see: 'A new folder with the project in it.' },
-      { do: 'Check the backup settings.', menu: 'Preferences > Preferences… > Common > Project Backup', see: 'How often KiCad saves a backup, and how many it keeps.' },
+      { do: 'Check the backup settings. On a Mac, Preferences is in the **KiCad** menu.', menu: 'Preferences > Preferences… > Common > Project Backup', see: 'How often KiCad saves a backup, and how many it keeps.' },
       { do: 'Open the Schematic Editor and fill in the title and paper size.', menu: 'File > Page Settings…', see: 'Your title in the corner of the drawing sheet.' },
       { do: 'If the mouse feels wrong, change what the wheel and the buttons do.', menu: 'Preferences > Preferences… > Mouse and Touchpad' },
     ],
@@ -347,6 +348,7 @@ const SCHEMATIC_LESSONS = [
       { do: 'Point at the resistor and give it the value 330.', key: 'V' },
       { do: 'Rotate it so that it lies flat.', key: 'R' },
       { do: 'Add `Device:LED` and open its properties.', key: 'E', see: 'Its fields: reference, value, footprint, datasheet.' },
+      { do: 'Add the 5 V connector, `Connector:Conn_01x02_Pin`, and two `Mechanical:MountingHole` for the screws.', key: 'A', see: 'Five symbols. They are all you need for the LED board in the later lessons.' },
     ],
     mistakes: [
       { what: 'Using a similar symbol because the exact chip is missing from the library.', see: 'Nothing at first. The board comes back with pins swapped.', fix: 'Compare every pin number with the datasheet, or draw your own symbol.' },
@@ -405,7 +407,8 @@ const SCHEMATIC_LESSONS = [
       { p: 'You do not need buses for a first board. They start to pay off when you wire a display or a memory chip.' },
     ],
     steps: [
-      { do: 'Place `GND` on the cathode side of the LED.', key: 'P', see: 'The ground symbol, joined to the pin or to a wire.' },
+      { do: 'Place `+5V` at pin 1 of the connector and at the free end of the resistor.', key: 'P', see: 'Two symbols with the same name. They are one net without a wire between them.' },
+      { do: 'Place `GND` at the cathode of the LED and at pin 2 of the connector.', key: 'P', see: 'The ground symbols, joined to the pins or to a wire.' },
       { do: 'Name the net between resistor and LED `LED_A`.', key: 'L', see: 'The name on the wire. The board will use it too.' },
       { do: 'Click the wire and read the message panel at the bottom of the window.', see: 'The net name and its net class.' },
     ],
@@ -503,7 +506,7 @@ const BOARD_LESSONS = [
     blocks: [
       { fig: 'footprint' },
       { h: 'Four ways to assign' },
-      { ul: ['**One symbol:** put the mouse on it and press [[F]], or open its properties with [[E]] and click the library icon in the Footprint field.', '**While placing:** pick the footprint in the symbol chooser.', '**All symbols in a list:** {Tools > Assign Footprints…}. Libraries are on the left, your symbols in the middle, matching footprints on the right. Double-click a footprint to assign it, and the tool moves to the next symbol without one.', '**As a table:** {Tools > Edit Symbol Fields…}, good for ten equal resistors.'] },
+      { ul: ['**One symbol:** put the mouse on it and press [[F]], or open its properties with [[E]] and click the library icon in the Footprint field.', '**While placing:** pick the footprint in the symbol chooser.', '**All symbols in a list:** {Tools > Assign Footprints…}. Libraries are on the left, your symbols in the middle, matching footprints on the right. Double-click a footprint to assign it, and the tool moves to the next symbol without one.', '**As a table:** {Tools > Edit Symbol Fields…} (also called Bulk Edit Symbol Fields), good for ten equal resistors.'] },
       { p: 'If the right-hand list in Assign Footprints is empty, a filter is hiding everything. The buttons at the top switch the filters for the symbol, the pin count and the library.' },
       { h: 'Reading the name' },
       { table: { head: ['Name', 'Meaning'], rows: [
@@ -595,7 +598,7 @@ const BOARD_LESSONS = [
     goals: ['Route a track and change layers with a via', 'Pick the router mode that suits the job', 'Know what a neat track looks like'],
     blocks: [
       { h: 'One track' },
-      { p: 'Pick the layer `F.Cu`, point at a pad and press [[X]]. Click to fix a corner. Click the target pad to finish, or press [[End]] and let KiCad finish the last bit. [[Backspace]] takes back the last piece, [[/]] flips the bend.' },
+      { p: 'Pick the layer `F.Cu`, point at a pad and press [[X]]. Click to fix a corner. Click the target pad to finish, or press [[F]] and let KiCad try the rest on its own. [[Backspace]] takes back the last piece, [[/]] flips the bend.' },
       { h: 'Vias' },
       { p: 'A **via** is a plated hole that takes a track to another layer. Press [[V]] while routing, click, and carry on in the other layer. A part with legs is already a connection between the layers, so you do not need a via next to its pad.' },
       { h: 'Three router modes' },
@@ -677,7 +680,7 @@ const BOARD_LESSONS = [
       { ul: ['A footprint that does not match the part', 'A track under a screw head', 'A connector that faces the wrong way', 'Text that you can no longer read once the part is soldered in'] },
     ],
     steps: [
-      { do: 'Run DRC with both options ticked.', menu: 'Inspect > Design Rules Checker', see: 'On the LED board: nothing in Violations and Unconnected Items.' },
+      { do: 'Run DRC with both options ticked.', menu: 'Inspect > Design Rules Checker', see: 'On the LED board: no errors, and nothing under Unconnected Items. A warning about text at the board edge can come from the names of the mounting holes.' },
       { do: 'Break something on purpose, for example delete a track, and run it again.', see: 'One line under Unconnected Items.' },
       { do: 'Undo it.', key: 'Ctrl+Z' },
       { do: 'Print the board on paper at 1:1 and put the real parts on it.' },
@@ -883,9 +886,27 @@ function openStore(storage) {
       try { storage.setItem(STORAGE_KEY, JSON.stringify(store.progress)); saving = true; } catch { saving = false; }
       return saving;
     },
+    /** Takes over what another tab saved. Returns whether there was something to take over. */
+    reload() {
+      if (!saving) return false; // what is on this page is newer and could not be saved
+      try {
+        const text = storage.getItem(STORAGE_KEY);
+        if (text === null || text === JSON.stringify(store.progress)) return false;
+        const next = cleanProgress(JSON.parse(text));
+        if (next) store.progress = next;
+        return Boolean(next);
+      } catch { return false; }
+    },
     replace(next) { store.progress = next; return store.save(); },
   };
   return store;
+}
+
+const FILE = 'KiCad companion progress';
+const toFile = (progress) => JSON.stringify({ file: FILE, ...progress }, null, 1);
+/** The progress in a saved file, or null if the text is something else. */
+function fromFile(text) {
+  try { const raw = JSON.parse(text); return raw?.file === FILE ? cleanProgress(raw) : null; } catch { return null; }
 }
 
 const quizPassed = (progress, id) => { const q = progress.quiz[id]; return Boolean(q) && q.best / q.of >= PASS; };
@@ -896,7 +917,7 @@ function lessonState(progress, id) {
   const begun = progress.read[id] || progress.quiz[id] || Object.keys(progress.steps).some((k) => k.startsWith(`${id}/`));
   return begun ? 'begun' : 'new';
 }
-return { STORAGE_KEY, PASS, emptyProgress, cleanProgress, openStore, quizPassed, lessonState };
+return { STORAGE_KEY, PASS, emptyProgress, cleanProgress, openStore, toFile, fromFile, quizPassed, lessonState };
 })();
 
 // src/draw/schematic.js
@@ -1603,9 +1624,9 @@ function widthLab() {
   const v = { amps: 1, rise: 10, ounces: 1, inner: false };
   const says = el('p', { class: 'says', role: 'status' }), more = el('p');
   const draw = () => {
-    const width = trackWidth(v), milliohm = trackResistance({ width, length: 100, ounces: v.ounces }) * 1000;
-    says.textContent = `At least ${width.toFixed(2)} mm wide`;
-    more.textContent = `A track of that width and 100 mm length has about ${milliohm.toFixed(0)} mΩ and loses about ${(milliohm * v.amps).toFixed(0)} mV at ${v.amps.toFixed(1)} A.`;
+    const width = trackWidth(v), shown = Math.max(width, 0.15), milliohm = trackResistance({ width: shown, length: 100, ounces: v.ounces }) * 1000;
+    says.textContent = width < 0.15 ? 'The heat allows less than 0.15 mm. Use the smallest width your maker accepts, or wider.' : `At least ${width.toFixed(2)} mm wide`;
+    more.textContent = `A track of ${shown.toFixed(2)} mm width and 100 mm length has about ${milliohm.toFixed(0)} mΩ and loses about ${(milliohm * v.amps).toFixed(0)} mV at ${v.amps.toFixed(1)} A.`;
   };
   const set = (key) => (x) => { v[key] = x; draw(); };
   draw();
@@ -1715,7 +1736,7 @@ const QUIZZES = {
     ['What is a net?', 'A set of pins that are electrically connected', ['A single wire between exactly two pins', 'All tracks on one copper layer', 'The outline of the board'], 'A net can join any number of pins, with wires, labels or power symbols.'],
     ['Which check looks at the schematic?', 'ERC', ['DRC', 'The Gerber Viewer', 'The 3D Viewer'], 'ERC is the electrical rules check. DRC looks at the board.'],
     ['What are the thin ratsnest lines on a new board?', 'Connections that still need copper', ['Tracks that are too thin', 'Printed lines on the silkscreen', 'Collisions between parts'], 'Each line stands for a connection from the schematic that has no copper yet.'],
-    ['A symbol and its footprint number the pins differently. What does KiCad do?', 'It connects the wrong pads and says nothing', ['It reports an ERC error', 'It renumbers the footprint', 'It refuses to update the board until you fix it'], 'Numbers are all it has to go by. Only you and the datasheet can catch this.'],
+    ['A symbol and its footprint use the same pin numbers, but in a different order. What does KiCad do?', 'It connects the wrong pads and says nothing', ['It reports an ERC error', 'It renumbers the footprint', 'It refuses to update the board until you fix it'], 'Numbers are all it has to go by. Only you and the datasheet can catch this.'],
   ),
   project: set(
     ['Which file holds the board?', '`.kicad_pcb`', ['`.kicad_sch`', '`.kicad_pro`', '`.kicad_brd`'], '`.kicad_sch` is the schematic and `.kicad_pro` holds the project settings.'],
@@ -2041,7 +2062,7 @@ const FIRST_BOARD = [
   { id: 'zone', title: 'Ground zone and DRC', lesson: 'zones', editor: 'PCB Editor', steps: [
     { do: 'Draw a zone on `B.Cu` with the net `GND` around the whole board.', key: 'Ctrl+Shift+Z' },
     { do: 'Fill it.', key: 'B', see: 'Blue copper with spokes to J1 pin 2 and D1 pin 1. No ratsnest lines left.' },
-    { do: 'Run DRC with both options ticked: refill zones, and parity with the schematic.', menu: 'Inspect > Design Rules Checker', see: 'No errors, and nothing under Unconnected Items.' },
+    { do: 'Run DRC with both options ticked: refill zones, and parity with the schematic.', menu: 'Inspect > Design Rules Checker', see: 'No errors, and nothing under Unconnected Items. If a warning says that silkscreen is clipped by the board edge, a name such as H1 hangs over it. Move the name inwards with M.' },
   ] },
   { id: 'print', title: 'Text and last look', lesson: 'view3d', editor: 'PCB Editor', steps: [
     { do: 'Choose `F.Silkscreen` and write `+5V` and `GND` beside J1, and `LED board v1.0` in a free corner. Height 1.0 mm, thickness 0.15 mm.', key: 'Ctrl+Shift+T' },
@@ -2206,7 +2227,7 @@ const module25 = (() => {
 // Look, keyboard and the saved progress.
 
 const { el, useMac } = module1;
-const { cleanProgress, emptyProgress } = module6;
+const { emptyProgress, fromFile, toFile } = module6;
 
 function useSettings({ theme, mac }) {
   if (theme === 'auto') document.documentElement.removeAttribute('data-theme'); else document.documentElement.setAttribute('data-theme', theme);
@@ -2221,8 +2242,17 @@ function settingsPage(app) {
   const set = (key) => (value) => { store.progress.settings[key] = value; app.saved(); useSettings(store.progress.settings); };
   const use = (progress, words) => { store.replace(progress); useSettings(progress.settings); app.saved(); app.show(false); document.querySelector('#main .says').textContent = words; };
 
+  const sure = el('div', { hidden: true, role: 'group', 'aria-label': 'Please confirm' });
+  /** Asks before anything is lost. */
+  const check = (question, yes, go) => {
+    says.textContent = '';
+    sure.replaceChildren(el('p', {}, question), el('div', { class: 'row' }, el('button', { type: 'button', onclick: go }, yes), el('button', { type: 'button', class: 'plain', onclick: () => { sure.hidden = true; } }, 'Keep it as it is')));
+    sure.hidden = false;
+    sure.querySelector('.plain').focus(); // Enter keeps everything
+  };
+
   const save = () => {
-    const blob = new Blob([JSON.stringify(store.progress, null, 1)], { type: 'application/json' });
+    const blob = new Blob([toFile(store.progress)], { type: 'application/json' });
     const link = el('a', { href: URL.createObjectURL(blob), download: 'kicad-companion-progress.json' });
     link.click();
     setTimeout(() => URL.revokeObjectURL(link.href), 1000);
@@ -2231,20 +2261,18 @@ function settingsPage(app) {
   const file = el('input', { type: 'file', accept: '.json,application/json', hidden: true, onchange: async () => {
     const [chosen] = file.files;
     if (!chosen) return;
-    let progress = null;
-    try { if (chosen.size < 1e6) progress = cleanProgress(JSON.parse(await chosen.text())); } catch { /* said below */ }
+    const progress = chosen.size < 1e6 ? fromFile(await chosen.text()) : null;
     file.value = '';
-    if (progress) use(progress, `Opened ${chosen.name}. It replaced what was here.`); else says.textContent = 'This file does not hold progress from this page. Nothing was changed.';
+    if (progress) check(`Open ${chosen.name}? It replaces all progress that is here now.`, 'Replace my progress', () => use(progress, `Opened ${chosen.name}.`));
+    else { sure.hidden = true; says.textContent = 'This file does not hold progress from this page. Nothing was changed.'; }
   } });
-  const sure = el('div', { hidden: true }, el('p', {}, 'Delete all ticks, quiz results and trainer cards in this browser? This cannot be undone.'),
-    el('div', { class: 'row' }, el('button', { type: 'button', onclick: () => use({ ...emptyProgress(), settings: store.progress.settings }, 'Everything was deleted. You start fresh.') }, 'Delete everything'), el('button', { type: 'button', class: 'plain', onclick: () => { sure.hidden = true; } }, 'Keep it')));
   return [
     el('h1', { tabindex: '-1' }, 'Settings'),
     radios('theme', 'Look', [['auto', 'like the system'], ['light', 'light'], ['dark', 'dark']], store.progress.settings.theme, set('theme')),
     radios('mac', 'Keyboard', [[false, 'Windows or Linux'], [true, 'Mac (Cmd, Option)']], store.progress.settings.mac, set('mac')),
     el('h2', {}, 'Your progress'),
     el('p', {}, 'Ticks, quiz results and trainer cards stay in this browser on this device. If you clear the browser\'s data, move the page to another folder or use another browser, they may be gone. A file keeps them safe.'),
-    el('div', { class: 'row' }, el('button', { type: 'button', onclick: save }, 'Save to a file'), el('button', { type: 'button', class: 'plain', onclick: () => file.click() }, 'Open a file'), file, el('button', { type: 'button', class: 'plain', onclick: () => { sure.hidden = false; sure.querySelector('button').focus(); } }, 'Delete progress')),
+    el('div', { class: 'row' }, el('button', { type: 'button', onclick: save }, 'Save to a file'), el('button', { type: 'button', class: 'plain', onclick: () => file.click() }, 'Open a file'), file, el('button', { type: 'button', class: 'plain', onclick: () => check('Delete all ticks, quiz results and trainer cards in this browser? This cannot be undone.', 'Delete everything', () => use({ ...emptyProgress(), settings: store.progress.settings }, 'Everything was deleted. You start fresh.')) }, 'Delete progress')),
     sure, says,
     store.damaged ? el('p', { class: 'warn' }, 'The saved progress could not be read at the last start, so the page began fresh. The unreadable text is kept in the browser under "kicad-companion-1-damaged".') : null,
   ].filter(Boolean);
@@ -2325,7 +2353,7 @@ const SHORTCUTS = [
     ['+', 'Next layer', 2],
     ['-', 'Previous layer', 2],
     ['Backspace', 'Undo the last segment', 1, 'while routing'],
-    ['End', 'Finish the route', 2, 'while routing'],
+    ['F', 'Let KiCad finish the track', 2, 'while routing'],
     ['/', 'Switch track posture', 2, 'while routing'],
     ['W', 'Switch to the next track width', 2],
     ['Shift+W', 'Switch to the previous track width', 3],
@@ -2396,7 +2424,7 @@ const SHORTCUTS = [
 ];
 
 /** Commands that have no hotkey until the user sets one. */
-const NO_HOTKEY = ['Annotate Schematic…', 'Assign Footprints…', 'Electrical Rules Checker', 'Design Rules Checker', 'Generate Bill of Materials…', 'Schematic Setup…', 'Board Setup…', 'Draw Rectangles', 'Zone Manager…', 'Plot…', 'Gerbers (.gbr)…', 'Drill Files (.drl)…'];
+const NO_HOTKEY = ['Annotate Schematic…', 'Assign Footprints…', 'Electrical Rules Checker', 'Design Rules Checker', 'Generate Bill of Materials…', 'Schematic Setup…', 'Board Setup…', 'Draw Rectangles', 'Zone Manager', 'Plot…', 'Gerbers (.gbr)…', 'Drill Files (.drl)…'];
 return { EDITORS, SHORTCUTS, NO_HOTKEY };
 })();
 
@@ -2433,6 +2461,8 @@ const MODIFIERS = new Set(['Control', 'Shift', 'Alt', 'Meta', 'AltGraph', 'CapsL
 function comboOf(event, mac = false) {
   const code = event.code ?? '';
   let name = NAMES[event.key] ?? event.key;
+  // Where AltGr types a symbol, browsers may report it as Ctrl and Alt together.
+  if (/^[^\p{L}\d ]$/u.test(name) && event.getModifierState?.('AltGraph')) return name;
   const letter = code.match(/^Key([A-Z])$/)?.[1], digit = code.match(/^Digit(\d)$/)?.[1];
   // The physical key helps where Alt, another script or a typing aid changes the letter.
   if (letter && !/^[a-z]$/i.test(name)) name = letter;
@@ -2440,8 +2470,9 @@ function comboOf(event, mac = false) {
   if (MODIFIERS.has(name)) return null;
   if (/^[a-z]$/.test(name)) name = name.toUpperCase();
   const symbol = name.length === 1 && !/[A-Z0-9]/.test(name); // for ~ or + the Shift key is part of typing it
-  const ctrl = mac ? event.metaKey : event.ctrlKey;
-  return `${ctrl ? 'Ctrl+' : ''}${event.altKey ? 'Alt+' : ''}${event.shiftKey && !symbol ? 'Shift+' : ''}${name}`;
+  const ctrl = mac ? event.metaKey : event.ctrlKey, other = mac ? event.ctrlKey : event.metaKey;
+  // KiCad knows one of Ctrl and Cmd. The other one is never part of an answer.
+  return `${other ? (mac ? 'Control+' : 'Win+') : ''}${ctrl ? 'Ctrl+' : ''}${event.altKey ? 'Alt+' : ''}${event.shiftKey && !symbol ? 'Shift+' : ''}${name}`;
 }
 
 const parts = (combo) => { const keys = combo.split(/(?<=.)\+(?=.)/); return [...keys.slice(0, -1).sort(), keys.at(-1)].join('+'); };
@@ -2561,12 +2592,14 @@ function trainer(app) {
   }
   fill();
   ready();
-  const change = (key) => (value) => { chosen[key] = value; ready(); };
+  const level = picker('level', 'How much', LEVELS, chosen.level, (value) => change('level')(value));
+  const change = (key) => (value) => { chosen[key] = value; level.disabled = chosen.editor === 'view3d'; ready(); };
+  level.disabled = chosen.editor === 'view3d'; // six cards, always all of them
   return [
     el('h1', { tabindex: '-1' }, 'Shortcut trainer'),
     el('p', { class: 'purpose' }, 'Rounds of up to 12 cards. What you miss comes back in the same round and again today. What you know comes back after 1, 3, 7, 14 and 30 days.'),
     picker('deck', 'Editor', DECKS, chosen.editor, change('editor')),
-    picker('level', 'How much', LEVELS, chosen.level, change('level')),
+    level,
     picker('mode', 'Answer by', [[true, 'pressing the key'], [false, 'choosing from four']], chosen.press, change('press')),
     stage,
     el('p', { class: 'small' }, 'A browser keeps some keys for itself, for example Ctrl+T. Those cards always give you four answers.'),
@@ -2662,6 +2695,10 @@ function show(focus = true) {
 if (app.store.fresh && /^Mac/.test(navigator.platform ?? '')) app.store.progress.settings.mac = true;
 useSettings(app.store.progress.settings);
 window.addEventListener('hashchange', () => show());
+// A second tab may have saved something in the meantime.
+const catchUp = () => { if (app.store.reload()) { useSettings(app.store.progress.settings); drawTrack(); } };
+window.addEventListener('storage', catchUp);
+window.addEventListener('focus', catchUp);
 $('notice').hidden = app.store.saving;
 show(false);
 return {  };

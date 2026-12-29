@@ -55,6 +55,9 @@ test('keys are read as the manual writes them', () => {
   assert.equal(comboOf(press(' ', { shiftKey: true })), 'Shift+Space');
   assert.equal(comboOf(press('Control', { ctrlKey: true })), null);
   assert.equal(comboOf(press('s', { code: 'KeyS', metaKey: true }), true), 'Ctrl+S');
+  assert.equal(comboOf(press('a', { code: 'KeyA', metaKey: true })), 'Win+A');
+  assert.equal(comboOf(press('a', { code: 'KeyA', ctrlKey: true }), true), 'Control+A');
+  assert.equal(comboOf(press('~', { code: 'KeyN', ctrlKey: true, altKey: true, getModifierState: () => true })), '~');
 });
 
 test('every key of the list can be typed and is accepted', () => {

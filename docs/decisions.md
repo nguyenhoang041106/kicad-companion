@@ -18,3 +18,6 @@ Choices made while building, with the reason for each.
 | The trainer asks for the real key press, and falls back to four answers on touch screens and for keys that browsers keep | Fingers should learn the keys. Ctrl+T would open a tab instead of answering. |
 | Missed cards return in the same round, known cards after 1, 3, 7, 14 and 30 days | A simple Leitner box. It needs no tuning and is easy to explain. |
 | In the DRC exercise a track under a screw head passes the check | KiCad does not know the screw either. It shows why a clean report is not the end. |
+| The page asks before a file or a delete replaces progress, and saved files carry a mark | The review showed that another app's file could wipe everything. |
+| The page reads the saved progress again when its tab comes to the front | Two open tabs used to overwrite each other. |
+| The calculator never recommends less than 0.15 mm | Heat may allow a thinner track, but many makers cannot make it. |

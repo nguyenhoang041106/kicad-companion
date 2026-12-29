@@ -48,6 +48,7 @@ More choices and their reasons are in [docs/decisions.md](docs/decisions.md).
 - Menus, hotkeys and the behaviour of the checks were typed from the official manuals. Tests make sure that each key and menu path in a lesson is in those lists.
 - The LED board in the exercises has the same positions as the walkthrough. A test compares them.
 - The track width follows IPC-2221 and is compared with values worked out separately.
+- A separate reviewer compared the lessons, all quiz questions and the hotkeys with the manuals and tried to break the page. Its eleven findings are fixed.
 - Tests open the page in jsdom, a browser without a screen, and use every part of it. `npm install`, then `npm test`.
 
 ## Limits

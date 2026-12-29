@@ -67,7 +67,7 @@ export const FIRST_BOARD = [
   { id: 'zone', title: 'Ground zone and DRC', lesson: 'zones', editor: 'PCB Editor', steps: [
     { do: 'Draw a zone on `B.Cu` with the net `GND` around the whole board.', key: 'Ctrl+Shift+Z' },
     { do: 'Fill it.', key: 'B', see: 'Blue copper with spokes to J1 pin 2 and D1 pin 1. No ratsnest lines left.' },
-    { do: 'Run DRC with both options ticked: refill zones, and parity with the schematic.', menu: 'Inspect > Design Rules Checker', see: 'No errors, and nothing under Unconnected Items.' },
+    { do: 'Run DRC with both options ticked: refill zones, and parity with the schematic.', menu: 'Inspect > Design Rules Checker', see: 'No errors, and nothing under Unconnected Items. If a warning says that silkscreen is clipped by the board edge, a name such as H1 hangs over it. Move the name inwards with M.' },
   ] },
   { id: 'print', title: 'Text and last look', lesson: 'view3d', editor: 'PCB Editor', steps: [
     { do: 'Choose `F.Silkscreen` and write `+5V` and `GND` beside J1, and `LED board v1.0` in a free corner. Height 1.0 mm, thickness 0.15 mm.', key: 'Ctrl+Shift+T' },
