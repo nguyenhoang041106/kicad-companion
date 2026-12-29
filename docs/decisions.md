@@ -12,7 +12,7 @@ Choices made while building, with the reason for each.
 | The exercises use small checkers of their own | They follow the rules in the manual. The page says that they are not KiCad. |
 | Turning the LED round gives a clean ERC in the exercise | KiCad cannot see that fault either. It is the most useful thing the exercise teaches. |
 | No ready-made KiCad project files | They could not be opened in KiCad here, so they could not be checked. |
-| The first board is the LED board from Hoàng's own course plan | It is real, small, and he plans to build it. |
+| The first board is a 5 V LED board with two parts and a connector | It is small, cheap to make, and still needs every step from schematic to factory files. |
 | Progress stays in the browser (localStorage) | There is no account and no server. A file can be saved and opened to move it. |
 | A lesson is complete with 4 of 5 right answers, and the best try counts | Reading is not proof. A quiz that must be perfect only trains memory for the wording. |
 | The trainer asks for the real key press, and falls back to four answers on touch screens and for keys that browsers keep | Fingers should learn the keys. Ctrl+T would open a tab instead of answering. |
