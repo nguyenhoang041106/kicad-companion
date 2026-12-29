@@ -1,0 +1,118 @@
+// Five questions per lesson. Row: [question, right answer, [three wrong ones], why].
+
+const set = (...rows) => rows.map(([q, right, wrong, why]) => ({ q, right, wrong, why }));
+
+export const QUIZZES = {
+  workflow: set(
+    ['How does KiCad know which footprint pad belongs to which symbol pin?', 'By their numbers', ['By their names', 'By their position in the drawing', 'You connect them by hand on the board'], 'Symbol pin 1 goes to footprint pad 1, whatever the names say.'],
+    ['What is a net?', 'A set of pins that are electrically connected', ['A single wire between exactly two pins', 'All tracks on one copper layer', 'The outline of the board'], 'A net can join any number of pins, with wires, labels or power symbols.'],
+    ['Which check looks at the schematic?', 'ERC', ['DRC', 'The Gerber Viewer', 'The 3D Viewer'], 'ERC is the electrical rules check. DRC looks at the board.'],
+    ['What are the thin ratsnest lines on a new board?', 'Connections that still need copper', ['Tracks that are too thin', 'Printed lines on the silkscreen', 'Collisions between parts'], 'Each line stands for a connection from the schematic that has no copper yet.'],
+    ['A symbol and its footprint number the pins differently. What does KiCad do?', 'It connects the wrong pads and says nothing', ['It reports an ERC error', 'It renumbers the footprint', 'It refuses to update the board until you fix it'], 'Numbers are all it has to go by. Only you and the datasheet can catch this.'],
+  ),
+  project: set(
+    ['Which file holds the board?', '`.kicad_pcb`', ['`.kicad_sch`', '`.kicad_pro`', '`.kicad_brd`'], '`.kicad_sch` is the schematic and `.kicad_pro` holds the project settings.'],
+    ['You want to send your design to a friend. What do you copy?', 'The whole project folder', ['Only the board file', 'Only the schematic file', 'A screenshot of each editor'], 'The files belong together: schematic, board and settings.'],
+    ['Why open the editors from the project window?', 'So that schematic and board know each other', ['Because it is faster', 'Because the editors cannot be started alone', 'So that the backups are switched on'], 'An editor that was started alone cannot update the board from the schematic.'],
+    ['Which grid should you use in the schematic?', '50 mil', ['1 mil', '0.1 mm', 'Any grid, as pins catch wires that are close'], 'Library pins sit on the 50 mil grid. A wire that ends beside a pin is not connected.'],
+    ['You drag a selection box from right to left. What is selected?', 'Everything the box touches', ['Only what lies fully inside', 'Only wires', 'Nothing, it pans the view'], 'Left to right selects only what lies fully inside.'],
+  ),
+  symbols: set(
+    ['Which key opens the symbol chooser?', '`A`', ['`S`', '`P`', '`Ctrl+N`'], '`P` places power symbols and `S` draws a hierarchical sheet.'],
+    ['A part is already wired. Which key moves it and keeps the wires attached?', '`G`', ['`M`', '`X`', '`R`'], '`M` moves the part and leaves the wires behind.'],
+    ['What does KiCad do with the value 330 of a resistor?', 'It treats it as text', ['It simulates the current at once', 'It picks a matching footprint', 'It compares it with a list of normal values'], 'The value is a note for you and for the parts list.'],
+    ['You point at a resistor with nothing selected and press `V`. What happens?', 'You edit the value of that resistor', ['Nothing, you must select the part first', 'You place a via', 'The resistor is mirrored'], 'Keys act on the selection, or else on the item under the mouse.'],
+    ['You need a certain chip and find a similar one in the library. What must agree before you use it?', 'Pin numbers and pin functions', ['The colour of the symbol', 'The size of the drawing', 'The name of the library it comes from'], 'A symbol with other pin numbers leads to wrong connections on the board.'],
+  ),
+  wiring: set(
+    ['Two wires cross and there is no dot. Are they connected?', 'No', ['Yes, always', 'Yes, if they have the same colour', 'Only after ERC'], 'Crossing wires need a junction dot to be connected.'],
+    ['How do you tell KiCad that a pin stays open on purpose?', 'Put a no-connect flag on it', ['Delete the pin', 'Give the pin a net label', 'Do nothing, because ERC guesses it'], 'The key is `Q`. Without the flag ERC reports the pin.'],
+    ['Which key draws a wire?', '`W`', ['`I`', '`L`', '`X`'], '`I` draws a graphic line. It looks similar and connects nothing.'],
+    ['A line looks like a wire, but the pins at its ends stay open. What is likely?', 'It is a graphic line', ['The board was not updated', 'It has no footprint', 'It is on the wrong copper layer'], 'Graphic lines come from `I`. Only wires connect.'],
+    ['What tells you at a glance that a pin is still open?', 'A small circle at its end', ['A red cross on the symbol', 'The reference turns bold', 'The value disappears'], 'The circle disappears when something is connected.'],
+  ),
+  labels: set(
+    ['Two separate wires on one sheet have the same net label. What does that mean?', 'They are one net', ['One of them is an error', 'They are connected only on the board', 'Nothing, labels are comments'], 'Labels connect by name.'],
+    ['What does a PWR_FLAG do?', 'It tells ERC that power enters this net', ['It supplies 5 V to the net', 'It makes the tracks wider', 'It adds a part to the board'], 'It is a note for the check. It has no footprint and changes nothing on the board.'],
+    ['Every `GND` symbol on every sheet belongs to …', 'the same net', ['its own net on each sheet', 'the net of the nearest wire', 'no net until you add a label'], 'Power symbols are global.'],
+    ['You connect a data bus D[0..7]. What must the single wires have?', 'Labels such as D0 and D1', ['A PWR_FLAG each', 'The same label D on each wire', 'A no-connect flag each'], 'The names decide which wire of the bus is meant. The drawing alone is not enough.'],
+    ['Which spelling mistake is hard to see and breaks a net?', '`SENSE` on one wire, `SENS` on the other', ['Lower case in a part value', 'A long title on the sheet', 'A label turned by 90°'], 'Two names make two nets, although the drawing looks finished.'],
+  ),
+  annotation: set(
+    ['What does annotation do?', 'It gives every part its own reference', ['It writes a short comment beside each part', 'It assigns footprints', 'It checks the wiring'], '`R?` becomes R1, R2 and so on.'],
+    ['Why should you not renumber everything after the board was made?', 'References on boards and in notes no longer match', ['The schematic file may be damaged by a second run', 'Values get lost', 'KiCad forbids it'], 'A printed R5 that is now called R8 costs you hours during repair.'],
+    ['A part shows `U?`. What is missing?', 'Its number', ['Its value', 'Its symbol', 'Its wire'], 'The question mark means that it has not been annotated yet.'],
+    ['Two different resistors are both called R3. Why is that a problem?', 'A reference must belong to one part', ['It is fine if their values are equal', 'It only matters in the 3D view', 'KiCad then joins them into one net'], 'The reference is how schematic, board and parts list talk about a part.'],
+    ['Which parts does a run normally number, if you keep existing references?', 'Only those without a number', ['All parts, from 1', 'Only resistors', 'Only the footprints on the board'], 'Existing numbers stay, so boards and notes stay valid.'],
+  ),
+  erc: set(
+    ['ERC shows no errors. What do you know?', 'The connections follow the rules', ['The circuit works', 'The values of all parts are right', 'The footprints fit'], 'ERC checks connections, not ideas.'],
+    ['"Input Power pin not driven by any Output Power pins" on `+5V`, which comes from a plug. What is the right fix?', 'One PWR_FLAG on `+5V`', ['A second plug', 'A no-connect flag on the pin', 'Delete the `+5V` symbol'], 'The plug has passive pins. The flag tells ERC that power arrives there.'],
+    ['Which mistake does ERC not notice?', 'An LED the wrong way round', ['A pin that is not connected', 'Two outputs joined together', 'A net with no power source'], 'For ERC the LED has two connected pins, and that is all it can see.'],
+    ['You are sure that one warning is harmless. What is the best thing to do?', 'Exclude this one and note why', ['Ignore all warnings of the project', 'Leave it and remember it', 'Delete the part'], 'An exclusion covers one case. Ignoring a whole test also hides the next real mistake.'],
+    ['Two PWR_FLAG symbols are on the same net. What does ERC say?', 'Two power outputs are joined', ['Nothing', 'The net has no name', 'A footprint is missing'], 'Each flag counts as a power output, so one per net is enough.'],
+  ),
+  footprints: set(
+    ['What does `P10.16mm` in a resistor footprint mean?', 'The holes are 10.16 mm apart', ['The body is 10.16 mm long', 'The pads are 10.16 mm wide', 'It fits a board 10.16 mm thick'], 'P is the pitch, the distance between the legs.'],
+    ['The list of footprints in Assign Footprints is empty. What do you check first?', 'The filter buttons at the top', ['The board outline', 'The net classes', 'The connection to the online library'], 'Filters for symbol, pin count and library can hide everything together.'],
+    ['How wide should a hole be for a leg of 0.6 mm?', 'About 0.8 mm or a little more', ['Exactly 0.6 mm', '0.5 mm, so that it holds', '2 mm'], 'Leave about 0.2 mm for tolerance and solder.'],
+    ['Which check finds a footprint that does not fit the real part?', 'A 1:1 paper print with the part on it', ['ERC', 'DRC', 'Update PCB from Schematic, with all options'], 'The checks do not know what you will buy.'],
+    ['`0603` in inch code is …', '1.6 × 0.8 mm', ['0.6 × 0.3 mm', '6 × 3 mm', '0.06 × 0.03 mm'], '0.6 × 0.3 mm is metric 0603, a much smaller part.'],
+  ),
+  boardsetup: set(
+    ['The board minimum for clearance is 0.2 mm and a net class says 0.1 mm. Which one applies?', '0.2 mm', ['0.1 mm', '0.15 mm, the average', 'Whichever was entered last'], 'Nothing goes below the constraints of the board.'],
+    ['When do you enter the design rules?', 'Before the first track', ['After DRC', 'After the Gerber export', 'Only if the factory asks'], 'The router and the zones follow the rules while you work.'],
+    ['What does `F8` do?', 'It brings changes from the schematic to the board', ['It exports the Gerbers', 'It fills the zones', 'It runs ERC'], 'Update PCB from Schematic can be repeated after every change.'],
+    ['Why give `+5V` a wider track?', 'It carries more current and warms up less', ['It must look different', 'Wide tracks do not need any clearance', 'ERC demands it'], 'A wider track has less resistance.'],
+    ['You add a resistor by hand in the PCB Editor. What is the problem?', 'It has no nets and may vanish at the next update', ['Its size is wrong', 'It cannot be moved', 'It blocks the 3D view'], 'New parts belong in the schematic first.'],
+  ),
+  placement: set(
+    ['On which layer do you draw the edge of the board?', '`Edge.Cuts`', ['`F.Silkscreen`', '`F.Cu`', '`F.Courtyard`'], 'The outline must be one closed shape on this layer.'],
+    ['Which parts do you place first?', 'Connectors and mounting holes', ['The smallest resistors', 'The parts with the lowest numbers', 'All capacitors in one row'], 'Their place is fixed by the case and by the plugs.'],
+    ['Where does a decoupling capacitor belong?', 'Right at the power pin of its chip', ['At the edge of the board, out of the way', 'Beside the connector', 'Anywhere on the same net'], 'It only helps if the path to the pin is short.'],
+    ['What does `F` do with a selected footprint?', 'It moves it to the other side of the board', ['It fills it with copper', 'It locks it', 'It finds its symbol'], 'F stands for flip.'],
+    ['The 3D view shows parts but no proper board. What is likely?', 'The outline is not closed', ['The zone has no net', 'The LED is turned round', 'The tracks are too thin to be shown'], 'Without a valid outline KiCad does not know the shape of the board.'],
+  ),
+  routing: set(
+    ['Which key starts a track in the PCB Editor?', '`X`', ['`W`', '`T`', '`L`'], '`W` draws wires in the schematic. In the PCB Editor it changes the track width.'],
+    ['What does `V` do while you route?', 'It adds a via and changes the layer', ['It changes the value', 'It finishes the track', 'It undoes the last corner'], 'A via is a plated hole between copper layers.'],
+    ['Which router mode pushes other tracks aside?', 'Shove', ['Walk Around', 'Highlight Collisions', 'Drag'], 'Walk Around moves nothing. Highlight Collisions only shows the problem.'],
+    ['A leg of a resistor goes through the board. How do you reach it from the back?', 'Route to its pad on the back', ['Add a via right beside its pad', 'Flip the resistor', 'It cannot be reached'], 'A plated hole already joins both layers.'],
+    ['Which habit helps most on a two-layer board?', 'One layer left to right, the other up and down', ['All tracks on the front, none on the back', 'Tracks as thin as the rules allow', 'A via at every corner'], 'Then the tracks of one layer rarely block those of the other.'],
+  ),
+  zones: set(
+    ['You moved a part. Why does the zone still show the old gap?', 'It must be filled again', ['The zone is locked', 'The part has no net', 'The clearance is too small'], 'The outline is only an instruction. `B` makes the copper.'],
+    ['What is a thermal relief?', 'Thin spokes between a pad and the zone', ['A cooling hole', 'An opening in the solder mask over a zone', 'A thicker copper layer'], 'The spokes keep the heat at the pad, so that you can solder it.'],
+    ['A zone was drawn without a net. What does it connect?', 'Nothing', ['All ground pads', 'All pads inside it', 'The nearest pad'], 'Choose the net in the zone properties, usually GND.'],
+    ['When is a solid connection better than a thermal relief?', 'For pads with much current or heat', ['For parts that you solder by hand', 'For text', 'For every pad'], 'A solid pad is harder to solder, so use it where it pays off.'],
+    ['What is an island?', 'Zone copper that is connected to nothing', ['A pad without a hole', 'A part outside the board', 'A via in a zone'], 'KiCad removes islands by default.'],
+  ),
+  drc: set(
+    ['DRC reports "Missing connection between items". What is most likely?', 'A track is missing or a zone is not filled', ['The schematic was not saved before the update', 'The text is too small', 'The board is too large'], 'Some pads of a net are not yet joined by copper.'],
+    ['Which mistake passes DRC?', 'A track under a screw head', ['A track that touches another net', 'A gap in the board outline', 'Copper too close to the edge'], 'KiCad does not know how wide your screw head is, unless you add a rule area.'],
+    ['What does the option for parity do?', 'It compares the board with the schematic', ['It counts the pads', 'It makes both sides equal', 'It runs the check once for each copper layer'], 'It finds parts and nets that differ between the two.'],
+    ['DRC says your track is thinner than allowed. What do you do first?', 'Make the track wider', ['Lower the rule', 'Ignore this kind of report', 'Delete the net class'], 'Change a rule only if your board maker allows the new number.'],
+    ['When should you run DRC?', 'After each stage and after every change', ['Only once, right before you order the board', 'Only if ERC failed', 'Never on small boards'], 'Three reports are easy to handle. Fifty are not.'],
+  ),
+  view3d: set(
+    ['What belongs on the silkscreen of a small board?', 'Names of the connector pins', ['The complete parts list', 'The track widths', 'The Gerber file names'], 'It saves you from guessing later.'],
+    ['Why keep print off the pads?', 'The factory removes print from bare copper', ['It makes a short circuit', 'It changes the net', 'It makes the hole smaller'], 'The text would arrive with pieces missing.'],
+    ['The 3D view looks perfect. What is still not proven?', 'That the bought part fits its footprint', ['That the board has an outline', 'That holes exist', 'That text was placed'], 'The model is a picture from the library, not your part.'],
+    ['Which key opens the 3D Viewer from the PCB Editor?', '`Alt+3`', ['`F3`', '`Ctrl+3`', '`3`'], '`F3` finds the next search result.'],
+    ['How high should printed text be at least?', 'About 1 mm', ['About 0.2 mm', 'About 5 mm', 'It does not matter'], 'Smaller letters get blurred with common makers.'],
+  ),
+  gerbers: set(
+    ['How many copper files does a two-layer board need?', 'Two', ['One', 'Four', 'One per net'], '`F.Cu` and `B.Cu`.'],
+    ['Where is the information about the holes?', 'In the drill files', ['In `Edge.Cuts`', 'In the solder mask', 'In the BOM'], 'They have a button of their own in the plot window.'],
+    ['What do the mask files describe?', 'Where the copper stays bare', ['Where text is printed', 'Where the board is cut', 'Which parts are fitted'], 'Everything else gets the coloured lacquer.'],
+    ['You change one track after the export. What now?', 'Fill, check, plot and drill again', ['Send only the new track', 'Nothing, the files follow by themselves', 'Rename the zip'], 'Exported files are a snapshot.'],
+    ['Why open the files in the Gerber Viewer?', 'It shows what the factory gets', ['It repairs errors', 'It is needed to make the zip file', 'It adds the drill holes'], 'A missing layer or an unfilled zone shows up there.'],
+  ),
+  order: set(
+    ['What is a BOM?', 'The list of parts to buy', ['The picture of the board', 'A list of drill sizes', 'The report of DRC'], 'BOM means bill of materials.'],
+    ['You solder by hand. Which file do you not need?', 'The component placement file', ['The drill files for plated holes', 'The Gerber of `F.Cu`', 'The BOM'], 'It tells a machine where to put the parts.'],
+    ['From where should you export the BOM?', 'From the Schematic Editor', ['From the Gerber Viewer', 'From the 3D Viewer', 'From the maker\'s page'], 'The BOM export of the PCB Editor is an older one with fewer options.'],
+    ['The order page shows a size of 400 × 250 mm for your 40 × 25 mm board. What do you do?', 'Stop and check the files', ['Order, the factory will fix it', 'Type the right size over it', 'Order a single one to test'], 'A wrong size means that something in the export is wrong.'],
+    ['Which part do you solder first?', 'The lowest one, such as a resistor', ['The tallest one', 'The most expensive one, with a hot iron', 'The connector'], 'Low parts stay in place when you turn the board over.'],
+  ),
+};

@@ -5,6 +5,7 @@ import { LESSONS, MODULES, lessonsOf, lessonById } from '../content/course.js';
 import { openStore, lessonState } from '../core/progress.js';
 import { firstBoard, boardDone, boardSteps } from './first-board.js';
 import { lessonView } from './lesson-view.js';
+import { trainer } from './trainer-view.js';
 
 let storage;
 try { storage = window.localStorage; } catch { storage = { getItem() { throw new Error('no storage'); }, setItem() { throw new Error('no storage'); } }; }
@@ -50,7 +51,7 @@ function home() {
 
 const missing = () => [el('h1', { tabindex: '-1' }, 'There is nothing at this address'), el('p', {}, el('a', { class: 'button', href: '#/' }, 'Go to the course'))];
 
-const PAGES = { '': home, 'first-board': firstBoard };
+const PAGES = { '': home, 'first-board': firstBoard, shortcuts: trainer };
 
 function show(focus = true) {
   const lesson = lessonById(currentLesson());

@@ -14,3 +14,7 @@ Choices made while building, with the reason for each.
 | No ready-made KiCad project files | They could not be opened in KiCad here, so they could not be checked. |
 | The first board is the LED board from Hoàng's own course plan | It is real, small, and he plans to build it. |
 | Progress stays in the browser (localStorage) | There is no account and no server. A file can be saved and opened to move it. |
+| A lesson is complete with 4 of 5 right answers, and the best try counts | Reading is not proof. A quiz that must be perfect only trains memory for the wording. |
+| The trainer asks for the real key press, and falls back to four answers on touch screens and for keys that browsers keep | Fingers should learn the keys. Ctrl+T would open a tab instead of answering. |
+| Missed cards return in the same round, known cards after 1, 3, 7, 14 and 30 days | A simple Leitner box. It needs no tuning and is easy to explain. |
+| In the DRC exercise a track under a screw head passes the check | KiCad does not know the screw either. It shows why a clean report is not the end. |

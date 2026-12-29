@@ -151,8 +151,30 @@ button:disabled { opacity: .45; cursor: default; filter: none; }
 
 .tally { display: flex; flex-wrap: wrap; gap: .4rem 1rem; align-items: center; margin: 1.5rem 0 1rem; font-weight: 600; }
 progress { width: 14rem; height: .7rem; accent-color: var(--good); }
-.stage { border-top: 1px solid var(--rule); }
 .stage summary { cursor: pointer; padding: .7rem 0; }
 .stage summary h2 { display: inline; margin: 0; font-size: 1.1rem; }
+
+.state { color: var(--soft); font-weight: 400; }
 .stage.done summary h2 { color: var(--good); }
 .stage[open] { padding-bottom: 1rem; }
+
+.quiz { margin-top: 2.6rem; }
+.quiz fieldset { border-top: 1px solid var(--rule); padding: .8rem 0 0; }
+.option { display: flex; gap: .7rem; padding: .35rem .6rem; border-left: 4px solid transparent; cursor: pointer; }
+.option input { margin-top: .28rem; }
+.option.right { border-color: var(--good); }
+.option.wrong { border-color: var(--bad); }
+.answer { margin: .3rem 0 .2rem .85rem; }
+.picker { display: flex; flex-wrap: wrap; gap: .1rem 1.4rem; align-items: center; margin: .3rem 0; }
+.picker legend { float: left; min-width: 6.5rem; padding-right: 1rem; }
+.trainer { min-height: 15rem; }
+.ask { font-size: 1.35rem; font-weight: 600; line-height: 1.35; margin: .6rem 0 1rem; }
+.keypad { border: 2px dashed var(--rule); border-radius: 6px; padding: 1.6rem 1rem; text-align: center; color: var(--soft); }
+.keypad:focus { border-color: var(--link); color: var(--ink); outline: none; }
+.four { display: grid; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); gap: .6rem; }
+.good { color: var(--good); }
+.bad { color: var(--bad); }
+.keylist { list-style: none; padding: 0; columns: 2 20rem; column-gap: 2rem; }
+.keylist li { break-inside: avoid; padding: .2rem 0; }
+input[type='search'] { font: inherit; color: var(--ink); background: var(--panel); border: 1px solid var(--soft); border-radius: 4px; padding: .4rem .6rem; min-width: min(18rem, 100%); }
+.picker .tick span { white-space: nowrap; }

@@ -1,5 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { QUIZZES } from '../src/content/quizzes.js';
+import { SHORTCUTS } from '../src/content/shortcuts.js';
 import { openPage } from './helpers-page.js';
 import { LESSONS } from '../src/content/course.js';
 
@@ -156,4 +158,83 @@ test('the first board keeps its ticks and opens at the next stage', () => {
   for (const box of page.all('.stage input')) page.tick(box, true);
   assert.match(page.text('.tally'), /^All steps done/);
   assert.deepEqual(page.errors, []);
+});
+
+const answerQuiz = (page, rights) => {
+  const { QUIZZES: all } = page;
+  page.all('.quiz fieldset').forEach((f, n) => {
+    const question = f.querySelector('legend').textContent.replace(/^\d\. /, ''), plain = (t) => t.replaceAll('`', '');
+    const q = all.find((x) => plain(x.q) === question);
+    const label = [...f.querySelectorAll('.option')].find((l) => (l.textContent === plain(q.right)) === (n < rights));
+    page.tick(label.querySelector('input'), true);
+  });
+  page.button('Check my answers').click();
+};
+
+test('a quiz: open questions, a failed and a passed try', () => {
+  const page = Object.assign(openPage({ hash: '#/lesson/erc' }), { QUIZZES: QUIZZES.erc });
+  page.button('Check my answers').click();
+  assert.match(page.text('.quiz .says'), /^5 questions are still open/);
+  answerQuiz(page, 3);
+  assert.match(page.text('.quiz .says'), /^3 of 5 right\. Read/);
+  assert.equal(page.all('.option.wrong').length, 2);
+  assert.equal(page.all('.option.right').length, 5);
+  assert.match(page.text('#track li.begun'), /ERC, started/);
+  page.button('Try again').click();
+  answerQuiz(page, 4);
+  assert.match(page.text('.quiz .says'), /Lesson complete/);
+  assert.match(page.text('#track li.done'), /ERC, done/);
+  assert.deepEqual(page.progress().quiz.erc, { best: 4, last: 4, of: 5, tries: 2 });
+});
+
+const cardOf = (page) => SHORTCUTS.find((s) => (s.editor === 'sch' || s.editor === 'all') && (s.ctx ? `${s.action} (${s.ctx})` : s.action) === page.text('.ask'));
+const NAMES = { Del: 'Delete' };
+const hit = (page, combo) => { const keys = combo.split(/(?<=.)\+(?=.)/), last = keys.at(-1); return page.key(page.one('.keypad'), NAMES[last] ?? last, { ctrlKey: keys.slice(0, -1).includes('Ctrl'), altKey: keys.slice(0, -1).includes('Alt'), shiftKey: keys.slice(0, -1).includes('Shift') }); };
+
+test('a round by pressing keys: a miss comes back', () => {
+  const page = openPage({ hash: '#/shortcuts' });
+  page.button('Start a round').click();
+  const missed = cardOf(page);
+  assert.equal(hit(page, missed.key === 'Q' ? 'W' : 'Q').defaultPrevented, true);
+  assert.match(page.text('.trainer .says'), /^You pressed/);
+  page.button('Next').click();
+  let cards = 1;
+  while (page.one('.keypad')) {
+    const card = cardOf(page);
+    cards += 1;
+    page.key(page.one('.keypad'), 'Control', { ctrlKey: true }); // a held modifier is not an answer
+    hit(page, card.key);
+    assert.match(page.text('.trainer .says'), /^Right/, card.id);
+    (page.button('Next') ?? page.button('See the result')).click();
+  }
+  assert.equal(cards, 13);
+  assert.match(page.text('.trainer .says'), /^11 of 12 right/);
+  assert.equal(page.progress().keys[missed.id].box, 0);
+  assert.equal(Object.values(page.progress().keys).filter((k) => k.box === 1).length, 11);
+  assert.deepEqual(page.errors, []);
+});
+
+test('on a phone the trainer offers four answers', () => {
+  const page = openPage({ hash: '#/shortcuts', coarse: true });
+  page.button('Start a round').click();
+  let n = 0;
+  while (page.one('.four')) { page.one('.four button').click(); (page.button('Next') ?? page.button('See the result')).click(); assert.ok(++n < 400); }
+  assert.match(page.text('.trainer .says'), /of 12 right/);
+});
+
+test('Tab leaves the key field, Esc shows the answer', () => {
+  const page = openPage({ hash: '#/shortcuts' });
+  page.button('Start a round').click();
+  assert.equal(page.key(page.one('.keypad'), 'Tab').defaultPrevented, false);
+  page.key(page.one('.keypad'), 'Escape');
+  assert.match(page.text('.trainer .says'), /^It is/);
+});
+
+test('the list of shortcuts can be searched', () => {
+  const page = openPage({ hash: '#/shortcuts' });
+  const search = page.one('#key-search');
+  search.value = 'route a single'; search.dispatchEvent(new page.window.Event('input'));
+  assert.equal(page.all('.keylist li').length, 1);
+  search.value = '<b>zzz'; search.dispatchEvent(new page.window.Event('input'));
+  assert.match(page.text('#main'), /No shortcut fits/);
 });

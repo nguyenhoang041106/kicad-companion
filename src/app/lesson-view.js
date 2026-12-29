@@ -3,6 +3,7 @@
 import { el, rich, drawing, keycaps, menu } from './dom.js';
 import { FIGURES } from '../draw/figures.js';
 import { LABS } from './labs.js';
+import { quizView } from './quiz-view.js';
 import { LESSONS, MODULES } from '../content/course.js';
 
 function block(b) {
@@ -55,9 +56,10 @@ export function lessonView(lesson, app) {
       if (on) store.progress.steps[`${lesson.id}/${i}`] = true; else delete store.progress.steps[`${lesson.id}/${i}`];
       app.saved();
     }),
+    quizView(lesson, app),
     el('p', { class: 'sources' }, 'Checked against: ', ...lesson.sources.flatMap((s, i) => [i ? '; ' : '', el('a', { href: s.url, target: '_blank', rel: 'noopener noreferrer' }, s.title)]), '. These links open the official manual and need the internet.'),
     el('nav', { class: 'turn', 'aria-label': 'Next and previous lesson' },
       before ? el('a', { href: `#/lesson/${before.id}` }, `Back: ${before.title}`) : el('span'),
-      next ? el('a', { class: 'button', href: `#/lesson/${next.id}` }, `Next: ${next.title}`) : el('a', { class: 'button', href: '#/' }, 'Back to the course')),
+      next ? el('a', { class: 'button', href: `#/lesson/${next.id}`, onclick: () => { store.progress.read[lesson.id] = true; app.saved(); } }, `Next: ${next.title}`) : el('a', { class: 'button', href: '#/' }, 'Back to the course')),
   ];
 }

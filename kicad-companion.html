@@ -159,11 +159,32 @@ button:disabled { opacity: .45; cursor: default; filter: none; }
 
 .tally { display: flex; flex-wrap: wrap; gap: .4rem 1rem; align-items: center; margin: 1.5rem 0 1rem; font-weight: 600; }
 progress { width: 14rem; height: .7rem; accent-color: var(--good); }
-.stage { border-top: 1px solid var(--rule); }
 .stage summary { cursor: pointer; padding: .7rem 0; }
 .stage summary h2 { display: inline; margin: 0; font-size: 1.1rem; }
+
+.state { color: var(--soft); font-weight: 400; }
 .stage.done summary h2 { color: var(--good); }
 .stage[open] { padding-bottom: 1rem; }
+
+.quiz { margin-top: 2.6rem; }
+.quiz fieldset { border-top: 1px solid var(--rule); padding: .8rem 0 0; }
+.option { display: flex; gap: .7rem; padding: .35rem .6rem; border-left: 4px solid transparent; cursor: pointer; }
+.option input { margin-top: .28rem; }
+.option.right { border-color: var(--good); }
+.option.wrong { border-color: var(--bad); }
+.answer { margin: .3rem 0 .2rem .85rem; }
+.picker { display: flex; flex-wrap: wrap; gap: .1rem 1.4rem; align-items: center; margin: .3rem 0; }
+.picker legend { float: left; min-width: 6.5rem; padding-right: 1rem; }
+.trainer { min-height: 15rem; }
+.ask { font-size: 1.35rem; font-weight: 600; line-height: 1.35; margin: .6rem 0 1rem; }
+.keypad { border: 2px dashed var(--rule); border-radius: 6px; padding: 1.6rem 1rem; text-align: center; color: var(--soft); }
+.keypad:focus { border-color: var(--link); color: var(--ink); outline: none; }
+.four { display: grid; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); gap: .6rem; }
+.good { color: var(--good); }
+.bad { color: var(--bad); }
+.keylist { list-style: none; padding: 0; columns: 2 20rem; column-gap: 2rem; }
+.keylist li { break-inside: avoid; padding: .2rem 0; }
+input[type='search'] { font: inherit; color: var(--ink); background: var(--panel); border: 1px solid var(--soft); border-radius: 4px; padding: .4rem .6rem; min-width: min(18rem, 100%); }
 </style>
 </head>
 <body>
@@ -173,6 +194,7 @@ progress { width: 14rem; height: .7rem; accent-color: var(--good); }
   <nav aria-label="Main">
     <a href="#/">Lessons</a>
     <a href="#/first-board">First board</a>
+    <a href="#/shortcuts">Shortcuts</a>
   </nav>
 </header>
 <p id="notice" class="notice" role="status" hidden>This browser does not let the page save. Your progress is lost when you close it.</p>
@@ -209,7 +231,11 @@ function drawing(svg, className = 'picture') {
   return box;
 }
 
-const keycaps = (combo) => el('span', { class: 'keys' }, ...combo.split(/(?<=.)\+(?=.)/).map((k) => el('kbd', {}, k)));
+let mac = false;
+/** On a Mac, KiCad uses Cmd where the manual says Ctrl, and Option for Alt. */
+const useMac = (on) => { mac = on; };
+const MAC = { Ctrl: 'Cmd', Alt: 'Option' };
+const keycaps = (combo) => el('span', { class: 'keys' }, ...combo.split(/(?<=.)\+(?=.)/).map((k) => el('kbd', {}, mac ? MAC[k] ?? k : k)));
 
 const menu = (path) => el('span', { class: 'menu' }, ...path.split(/ ?> ?/).flatMap((part, i) => (i ? [el('span', { class: 'then', 'aria-label': 'then' }, ' › '), part] : [part])));
 
@@ -230,7 +256,7 @@ function rich(text) {
   if (at < text.length) out.push(text.slice(at));
   return out;
 }
-return { el, drawing, keycaps, menu, rich };
+return { el, drawing, useMac, keycaps, menu, rich };
 })();
 
 // src/content/lessons-schematic.js
@@ -1671,13 +1697,211 @@ const LABS = { gerbers: gerbersLab,  junction: junctionLab, erc: ercLab, clearan
 return { lab, tick, LABS };
 })();
 
-// src/app/lesson-view.js
+// src/content/quizzes.js
 const module17 = (() => {
+// Five questions per lesson. Row: [question, right answer, [three wrong ones], why].
+
+const set = (...rows) => rows.map(([q, right, wrong, why]) => ({ q, right, wrong, why }));
+
+const QUIZZES = {
+  workflow: set(
+    ['How does KiCad know which footprint pad belongs to which symbol pin?', 'By their numbers', ['By their names', 'By their position in the drawing', 'You connect them by hand on the board'], 'Symbol pin 1 goes to footprint pad 1, whatever the names say.'],
+    ['What is a net?', 'A set of pins that are electrically connected', ['A single wire between exactly two pins', 'All tracks on one copper layer', 'The outline of the board'], 'A net can join any number of pins, with wires, labels or power symbols.'],
+    ['Which check looks at the schematic?', 'ERC', ['DRC', 'The Gerber Viewer', 'The 3D Viewer'], 'ERC is the electrical rules check. DRC looks at the board.'],
+    ['What are the thin ratsnest lines on a new board?', 'Connections that still need copper', ['Tracks that are too thin', 'Printed lines on the silkscreen', 'Collisions between parts'], 'Each line stands for a connection from the schematic that has no copper yet.'],
+    ['A symbol and its footprint number the pins differently. What does KiCad do?', 'It connects the wrong pads and says nothing', ['It reports an ERC error', 'It renumbers the footprint', 'It refuses to update the board until you fix it'], 'Numbers are all it has to go by. Only you and the datasheet can catch this.'],
+  ),
+  project: set(
+    ['Which file holds the board?', '`.kicad_pcb`', ['`.kicad_sch`', '`.kicad_pro`', '`.kicad_brd`'], '`.kicad_sch` is the schematic and `.kicad_pro` holds the project settings.'],
+    ['You want to send your design to a friend. What do you copy?', 'The whole project folder', ['Only the board file', 'Only the schematic file', 'A screenshot of each editor'], 'The files belong together: schematic, board and settings.'],
+    ['Why open the editors from the project window?', 'So that schematic and board know each other', ['Because it is faster', 'Because the editors cannot be started alone', 'So that the backups are switched on'], 'An editor that was started alone cannot update the board from the schematic.'],
+    ['Which grid should you use in the schematic?', '50 mil', ['1 mil', '0.1 mm', 'Any grid, as pins catch wires that are close'], 'Library pins sit on the 50 mil grid. A wire that ends beside a pin is not connected.'],
+    ['You drag a selection box from right to left. What is selected?', 'Everything the box touches', ['Only what lies fully inside', 'Only wires', 'Nothing, it pans the view'], 'Left to right selects only what lies fully inside.'],
+  ),
+  symbols: set(
+    ['Which key opens the symbol chooser?', '`A`', ['`S`', '`P`', '`Ctrl+N`'], '`P` places power symbols and `S` draws a hierarchical sheet.'],
+    ['A part is already wired. Which key moves it and keeps the wires attached?', '`G`', ['`M`', '`X`', '`R`'], '`M` moves the part and leaves the wires behind.'],
+    ['What does KiCad do with the value 330 of a resistor?', 'It treats it as text', ['It simulates the current at once', 'It picks a matching footprint', 'It compares it with a list of normal values'], 'The value is a note for you and for the parts list.'],
+    ['You point at a resistor with nothing selected and press `V`. What happens?', 'You edit the value of that resistor', ['Nothing, you must select the part first', 'You place a via', 'The resistor is mirrored'], 'Keys act on the selection, or else on the item under the mouse.'],
+    ['You need a certain chip and find a similar one in the library. What must agree before you use it?', 'Pin numbers and pin functions', ['The colour of the symbol', 'The size of the drawing', 'The name of the library it comes from'], 'A symbol with other pin numbers leads to wrong connections on the board.'],
+  ),
+  wiring: set(
+    ['Two wires cross and there is no dot. Are they connected?', 'No', ['Yes, always', 'Yes, if they have the same colour', 'Only after ERC'], 'Crossing wires need a junction dot to be connected.'],
+    ['How do you tell KiCad that a pin stays open on purpose?', 'Put a no-connect flag on it', ['Delete the pin', 'Give the pin a net label', 'Do nothing, because ERC guesses it'], 'The key is `Q`. Without the flag ERC reports the pin.'],
+    ['Which key draws a wire?', '`W`', ['`I`', '`L`', '`X`'], '`I` draws a graphic line. It looks similar and connects nothing.'],
+    ['A line looks like a wire, but the pins at its ends stay open. What is likely?', 'It is a graphic line', ['The board was not updated', 'It has no footprint', 'It is on the wrong copper layer'], 'Graphic lines come from `I`. Only wires connect.'],
+    ['What tells you at a glance that a pin is still open?', 'A small circle at its end', ['A red cross on the symbol', 'The reference turns bold', 'The value disappears'], 'The circle disappears when something is connected.'],
+  ),
+  labels: set(
+    ['Two separate wires on one sheet have the same net label. What does that mean?', 'They are one net', ['One of them is an error', 'They are connected only on the board', 'Nothing, labels are comments'], 'Labels connect by name.'],
+    ['What does a PWR_FLAG do?', 'It tells ERC that power enters this net', ['It supplies 5 V to the net', 'It makes the tracks wider', 'It adds a part to the board'], 'It is a note for the check. It has no footprint and changes nothing on the board.'],
+    ['Every `GND` symbol on every sheet belongs to …', 'the same net', ['its own net on each sheet', 'the net of the nearest wire', 'no net until you add a label'], 'Power symbols are global.'],
+    ['You connect a data bus D[0..7]. What must the single wires have?', 'Labels such as D0 and D1', ['A PWR_FLAG each', 'The same label D on each wire', 'A no-connect flag each'], 'The names decide which wire of the bus is meant. The drawing alone is not enough.'],
+    ['Which spelling mistake is hard to see and breaks a net?', '`SENSE` on one wire, `SENS` on the other', ['Lower case in a part value', 'A long title on the sheet', 'A label turned by 90°'], 'Two names make two nets, although the drawing looks finished.'],
+  ),
+  annotation: set(
+    ['What does annotation do?', 'It gives every part its own reference', ['It writes a short comment beside each part', 'It assigns footprints', 'It checks the wiring'], '`R?` becomes R1, R2 and so on.'],
+    ['Why should you not renumber everything after the board was made?', 'References on boards and in notes no longer match', ['The schematic file may be damaged by a second run', 'Values get lost', 'KiCad forbids it'], 'A printed R5 that is now called R8 costs you hours during repair.'],
+    ['A part shows `U?`. What is missing?', 'Its number', ['Its value', 'Its symbol', 'Its wire'], 'The question mark means that it has not been annotated yet.'],
+    ['Two different resistors are both called R3. Why is that a problem?', 'A reference must belong to one part', ['It is fine if their values are equal', 'It only matters in the 3D view', 'KiCad then joins them into one net'], 'The reference is how schematic, board and parts list talk about a part.'],
+    ['Which parts does a run normally number, if you keep existing references?', 'Only those without a number', ['All parts, from 1', 'Only resistors', 'Only the footprints on the board'], 'Existing numbers stay, so boards and notes stay valid.'],
+  ),
+  erc: set(
+    ['ERC shows no errors. What do you know?', 'The connections follow the rules', ['The circuit works', 'The values of all parts are right', 'The footprints fit'], 'ERC checks connections, not ideas.'],
+    ['"Input Power pin not driven by any Output Power pins" on `+5V`, which comes from a plug. What is the right fix?', 'One PWR_FLAG on `+5V`', ['A second plug', 'A no-connect flag on the pin', 'Delete the `+5V` symbol'], 'The plug has passive pins. The flag tells ERC that power arrives there.'],
+    ['Which mistake does ERC not notice?', 'An LED the wrong way round', ['A pin that is not connected', 'Two outputs joined together', 'A net with no power source'], 'For ERC the LED has two connected pins, and that is all it can see.'],
+    ['You are sure that one warning is harmless. What is the best thing to do?', 'Exclude this one and note why', ['Ignore all warnings of the project', 'Leave it and remember it', 'Delete the part'], 'An exclusion covers one case. Ignoring a whole test also hides the next real mistake.'],
+    ['Two PWR_FLAG symbols are on the same net. What does ERC say?', 'Two power outputs are joined', ['Nothing', 'The net has no name', 'A footprint is missing'], 'Each flag counts as a power output, so one per net is enough.'],
+  ),
+  footprints: set(
+    ['What does `P10.16mm` in a resistor footprint mean?', 'The holes are 10.16 mm apart', ['The body is 10.16 mm long', 'The pads are 10.16 mm wide', 'It fits a board 10.16 mm thick'], 'P is the pitch, the distance between the legs.'],
+    ['The list of footprints in Assign Footprints is empty. What do you check first?', 'The filter buttons at the top', ['The board outline', 'The net classes', 'The connection to the online library'], 'Filters for symbol, pin count and library can hide everything together.'],
+    ['How wide should a hole be for a leg of 0.6 mm?', 'About 0.8 mm or a little more', ['Exactly 0.6 mm', '0.5 mm, so that it holds', '2 mm'], 'Leave about 0.2 mm for tolerance and solder.'],
+    ['Which check finds a footprint that does not fit the real part?', 'A 1:1 paper print with the part on it', ['ERC', 'DRC', 'Update PCB from Schematic, with all options'], 'The checks do not know what you will buy.'],
+    ['`0603` in inch code is …', '1.6 × 0.8 mm', ['0.6 × 0.3 mm', '6 × 3 mm', '0.06 × 0.03 mm'], '0.6 × 0.3 mm is metric 0603, a much smaller part.'],
+  ),
+  boardsetup: set(
+    ['The board minimum for clearance is 0.2 mm and a net class says 0.1 mm. Which one applies?', '0.2 mm', ['0.1 mm', '0.15 mm, the average', 'Whichever was entered last'], 'Nothing goes below the constraints of the board.'],
+    ['When do you enter the design rules?', 'Before the first track', ['After DRC', 'After the Gerber export', 'Only if the factory asks'], 'The router and the zones follow the rules while you work.'],
+    ['What does `F8` do?', 'It brings changes from the schematic to the board', ['It exports the Gerbers', 'It fills the zones', 'It runs ERC'], 'Update PCB from Schematic can be repeated after every change.'],
+    ['Why give `+5V` a wider track?', 'It carries more current and warms up less', ['It must look different', 'Wide tracks do not need any clearance', 'ERC demands it'], 'A wider track has less resistance.'],
+    ['You add a resistor by hand in the PCB Editor. What is the problem?', 'It has no nets and may vanish at the next update', ['Its size is wrong', 'It cannot be moved', 'It blocks the 3D view'], 'New parts belong in the schematic first.'],
+  ),
+  placement: set(
+    ['On which layer do you draw the edge of the board?', '`Edge.Cuts`', ['`F.Silkscreen`', '`F.Cu`', '`F.Courtyard`'], 'The outline must be one closed shape on this layer.'],
+    ['Which parts do you place first?', 'Connectors and mounting holes', ['The smallest resistors', 'The parts with the lowest numbers', 'All capacitors in one row'], 'Their place is fixed by the case and by the plugs.'],
+    ['Where does a decoupling capacitor belong?', 'Right at the power pin of its chip', ['At the edge of the board, out of the way', 'Beside the connector', 'Anywhere on the same net'], 'It only helps if the path to the pin is short.'],
+    ['What does `F` do with a selected footprint?', 'It moves it to the other side of the board', ['It fills it with copper', 'It locks it', 'It finds its symbol'], 'F stands for flip.'],
+    ['The 3D view shows parts but no proper board. What is likely?', 'The outline is not closed', ['The zone has no net', 'The LED is turned round', 'The tracks are too thin to be shown'], 'Without a valid outline KiCad does not know the shape of the board.'],
+  ),
+  routing: set(
+    ['Which key starts a track in the PCB Editor?', '`X`', ['`W`', '`T`', '`L`'], '`W` draws wires in the schematic. In the PCB Editor it changes the track width.'],
+    ['What does `V` do while you route?', 'It adds a via and changes the layer', ['It changes the value', 'It finishes the track', 'It undoes the last corner'], 'A via is a plated hole between copper layers.'],
+    ['Which router mode pushes other tracks aside?', 'Shove', ['Walk Around', 'Highlight Collisions', 'Drag'], 'Walk Around moves nothing. Highlight Collisions only shows the problem.'],
+    ['A leg of a resistor goes through the board. How do you reach it from the back?', 'Route to its pad on the back', ['Add a via right beside its pad', 'Flip the resistor', 'It cannot be reached'], 'A plated hole already joins both layers.'],
+    ['Which habit helps most on a two-layer board?', 'One layer left to right, the other up and down', ['All tracks on the front, none on the back', 'Tracks as thin as the rules allow', 'A via at every corner'], 'Then the tracks of one layer rarely block those of the other.'],
+  ),
+  zones: set(
+    ['You moved a part. Why does the zone still show the old gap?', 'It must be filled again', ['The zone is locked', 'The part has no net', 'The clearance is too small'], 'The outline is only an instruction. `B` makes the copper.'],
+    ['What is a thermal relief?', 'Thin spokes between a pad and the zone', ['A cooling hole', 'An opening in the solder mask over a zone', 'A thicker copper layer'], 'The spokes keep the heat at the pad, so that you can solder it.'],
+    ['A zone was drawn without a net. What does it connect?', 'Nothing', ['All ground pads', 'All pads inside it', 'The nearest pad'], 'Choose the net in the zone properties, usually GND.'],
+    ['When is a solid connection better than a thermal relief?', 'For pads with much current or heat', ['For parts that you solder by hand', 'For text', 'For every pad'], 'A solid pad is harder to solder, so use it where it pays off.'],
+    ['What is an island?', 'Zone copper that is connected to nothing', ['A pad without a hole', 'A part outside the board', 'A via in a zone'], 'KiCad removes islands by default.'],
+  ),
+  drc: set(
+    ['DRC reports "Missing connection between items". What is most likely?', 'A track is missing or a zone is not filled', ['The schematic was not saved before the update', 'The text is too small', 'The board is too large'], 'Some pads of a net are not yet joined by copper.'],
+    ['Which mistake passes DRC?', 'A track under a screw head', ['A track that touches another net', 'A gap in the board outline', 'Copper too close to the edge'], 'KiCad does not know how wide your screw head is, unless you add a rule area.'],
+    ['What does the option for parity do?', 'It compares the board with the schematic', ['It counts the pads', 'It makes both sides equal', 'It runs the check once for each copper layer'], 'It finds parts and nets that differ between the two.'],
+    ['DRC says your track is thinner than allowed. What do you do first?', 'Make the track wider', ['Lower the rule', 'Ignore this kind of report', 'Delete the net class'], 'Change a rule only if your board maker allows the new number.'],
+    ['When should you run DRC?', 'After each stage and after every change', ['Only once, right before you order the board', 'Only if ERC failed', 'Never on small boards'], 'Three reports are easy to handle. Fifty are not.'],
+  ),
+  view3d: set(
+    ['What belongs on the silkscreen of a small board?', 'Names of the connector pins', ['The complete parts list', 'The track widths', 'The Gerber file names'], 'It saves you from guessing later.'],
+    ['Why keep print off the pads?', 'The factory removes print from bare copper', ['It makes a short circuit', 'It changes the net', 'It makes the hole smaller'], 'The text would arrive with pieces missing.'],
+    ['The 3D view looks perfect. What is still not proven?', 'That the bought part fits its footprint', ['That the board has an outline', 'That holes exist', 'That text was placed'], 'The model is a picture from the library, not your part.'],
+    ['Which key opens the 3D Viewer from the PCB Editor?', '`Alt+3`', ['`F3`', '`Ctrl+3`', '`3`'], '`F3` finds the next search result.'],
+    ['How high should printed text be at least?', 'About 1 mm', ['About 0.2 mm', 'About 5 mm', 'It does not matter'], 'Smaller letters get blurred with common makers.'],
+  ),
+  gerbers: set(
+    ['How many copper files does a two-layer board need?', 'Two', ['One', 'Four', 'One per net'], '`F.Cu` and `B.Cu`.'],
+    ['Where is the information about the holes?', 'In the drill files', ['In `Edge.Cuts`', 'In the solder mask', 'In the BOM'], 'They have a button of their own in the plot window.'],
+    ['What do the mask files describe?', 'Where the copper stays bare', ['Where text is printed', 'Where the board is cut', 'Which parts are fitted'], 'Everything else gets the coloured lacquer.'],
+    ['You change one track after the export. What now?', 'Fill, check, plot and drill again', ['Send only the new track', 'Nothing, the files follow by themselves', 'Rename the zip'], 'Exported files are a snapshot.'],
+    ['Why open the files in the Gerber Viewer?', 'It shows what the factory gets', ['It repairs errors', 'It is needed to make the zip file', 'It adds the drill holes'], 'A missing layer or an unfilled zone shows up there.'],
+  ),
+  order: set(
+    ['What is a BOM?', 'The list of parts to buy', ['The picture of the board', 'A list of drill sizes', 'The report of DRC'], 'BOM means bill of materials.'],
+    ['You solder by hand. Which file do you not need?', 'The component placement file', ['The drill files for plated holes', 'The Gerber of `F.Cu`', 'The BOM'], 'It tells a machine where to put the parts.'],
+    ['From where should you export the BOM?', 'From the Schematic Editor', ['From the Gerber Viewer', 'From the 3D Viewer', 'From the maker\'s page'], 'The BOM export of the PCB Editor is an older one with fewer options.'],
+    ['The order page shows a size of 400 × 250 mm for your 40 × 25 mm board. What do you do?', 'Stop and check the files', ['Order, the factory will fix it', 'Type the right size over it', 'Order a single one to test'], 'A wrong size means that something in the export is wrong.'],
+    ['Which part do you solder first?', 'The lowest one, such as a resistor', ['The tallest one', 'The most expensive one, with a hot iron', 'The connector'], 'Low parts stay in place when you turn the board over.'],
+  ),
+};
+return { QUIZZES };
+})();
+
+// src/core/quiz.js
+const module18 = (() => {
+// Quiz rules without any page.
+
+/** Fisher and Yates. `dice` returns a number from 0 up to, not including, 1. */
+function shuffled(list, dice = Math.random) {
+  const out = [...list];
+  for (let i = out.length - 1; i > 0; i--) { const j = Math.floor(dice() * (i + 1)); [out[i], out[j]] = [out[j], out[i]]; }
+  return out;
+}
+
+const paper = (questions, dice) => shuffled(questions, dice).map((q) => ({ ...q, options: shuffled([q.right, ...q.wrong], dice) }));
+
+function recordQuiz(progress, id, right, of) {
+  const old = progress.quiz[id];
+  const best = old && old.of === of ? Math.max(old.best, right) : right;
+  progress.quiz[id] = { best, last: right, of, tries: (old?.tries ?? 0) + 1 };
+}
+return { shuffled, paper, recordQuiz };
+})();
+
+// src/app/quiz-view.js
+const module19 = (() => {
+// The quiz under each lesson.
+
+const { el, rich } = module1;
+const { QUIZZES } = module17;
+const { paper, recordQuiz } = module18;
+const { PASS } = module6;
+
+function quizView(lesson, app) {
+  const box = el('section', { class: 'quiz' });
+  const best = () => { const q = app.store.progress.quiz[lesson.id]; return q ? `Your best result: ${q.best} of ${q.of}.` : `${Math.ceil(PASS * QUIZZES[lesson.id].length)} right answers complete the lesson.`; };
+  const draw = () => {
+    const questions = paper(QUIZZES[lesson.id]);
+    const result = el('p', { class: 'says', role: 'status', tabindex: '-1' }, best());
+    const picked = questions.map(() => null);
+    const cards = questions.map((q, n) => {
+      const why = el('p', { class: 'answer', hidden: true });
+      const options = q.options.map((option) => {
+        const input = el('input', { type: 'radio', name: `q-${lesson.id}-${n}`, onchange: () => { picked[n] = option; } });
+        return { option, input, label: el('label', { class: 'option' }, input, el('span', {}, ...rich(option))) };
+      });
+      return { q, why, options, node: el('fieldset', {}, el('legend', {}, `${n + 1}. `, ...rich(q.q)), ...options.map((o) => o.label), why) };
+    });
+    const check = el('button', { type: 'button', onclick: () => {
+      const open = picked.filter((p) => p === null).length;
+      if (open) { result.textContent = `${open} ${open === 1 ? 'question is' : 'questions are'} still open.`; cards[picked.indexOf(null)].options[0].input.focus(); return; }
+      let right = 0;
+      cards.forEach((c, n) => {
+        const good = picked[n] === c.q.right;
+        if (good) right += 1;
+        for (const o of c.options) {
+          o.input.disabled = true;
+          if (o.option === c.q.right) o.label.classList.add('right'); else if (o.option === picked[n]) o.label.classList.add('wrong');
+        }
+        c.why.replaceChildren(el('b', {}, good ? 'Right. ' : 'Not quite. '), ...rich(good ? '' : `The answer is: ${c.q.right}. `), ...rich(c.q.why));
+        c.why.hidden = false;
+      });
+      recordQuiz(app.store.progress, lesson.id, right, cards.length);
+      app.saved();
+      result.textContent = `${right} of ${cards.length} right. ${right / cards.length >= PASS ? 'Lesson complete.' : 'Read the explanations and try again.'}`;
+      check.hidden = true; again.hidden = false;
+      result.focus();
+    } }, 'Check my answers');
+    const again = el('button', { type: 'button', class: 'plain', hidden: true, onclick: () => { draw(); box.querySelector('input').focus(); } }, 'Try again');
+    box.replaceChildren(el('h2', {}, 'Test yourself'), ...cards.map((c) => c.node), el('div', { class: 'row' }, check, again), result);
+  };
+  draw();
+  return box;
+}
+return { quizView };
+})();
+
+// src/app/lesson-view.js
+const module20 = (() => {
 // One lesson as a page.
 
 const { el, rich, drawing, keycaps, menu } = module1;
 const { FIGURES } = module11;
 const { LABS } = module16;
+const { quizView } = module19;
 const { LESSONS, MODULES } = module5;
 
 function block(b) {
@@ -1730,17 +1954,18 @@ function lessonView(lesson, app) {
       if (on) store.progress.steps[`${lesson.id}/${i}`] = true; else delete store.progress.steps[`${lesson.id}/${i}`];
       app.saved();
     }),
+    quizView(lesson, app),
     el('p', { class: 'sources' }, 'Checked against: ', ...lesson.sources.flatMap((s, i) => [i ? '; ' : '', el('a', { href: s.url, target: '_blank', rel: 'noopener noreferrer' }, s.title)]), '. These links open the official manual and need the internet.'),
     el('nav', { class: 'turn', 'aria-label': 'Next and previous lesson' },
       before ? el('a', { href: `#/lesson/${before.id}` }, `Back: ${before.title}`) : el('span'),
-      next ? el('a', { class: 'button', href: `#/lesson/${next.id}` }, `Next: ${next.title}`) : el('a', { class: 'button', href: '#/' }, 'Back to the course')),
+      next ? el('a', { class: 'button', href: `#/lesson/${next.id}`, onclick: () => { store.progress.read[lesson.id] = true; app.saved(); } }, `Next: ${next.title}`) : el('a', { class: 'button', href: '#/' }, 'Back to the course')),
   ];
 }
 return { tableOf, figure, stepList, lessonView };
 })();
 
 // src/content/first-board.js
-const module18 = (() => {
+const module21 = (() => {
 // The guided first board: a 5 V LED board, 40 x 25 mm.
 // Same step fields as in the lessons: do, key, menu, why, see.
 
@@ -1834,12 +2059,12 @@ return { PARTS, POSITIONS, FIRST_BOARD };
 })();
 
 // src/app/first-board.js
-const module19 = (() => {
+const module22 = (() => {
 // The guided first board as a page with ticks that stay.
 
 const { el, rich } = module1;
-const { figure, stepList, tableOf } = module17;
-const { FIRST_BOARD, PARTS } = module18;
+const { figure, stepList, tableOf } = module20;
+const { FIRST_BOARD, PARTS } = module21;
 const { lessonById } = module5;
 
 const boardSteps = FIRST_BOARD.reduce((n, s) => n + s.steps.length, 0);
@@ -1850,7 +2075,7 @@ function firstBoard(app) {
   const bar = el('progress', { max: `${boardSteps}`, value: `${boardDone(progress)}`, 'aria-label': 'Steps done' }), count = el('span');
   const complete = (s) => s.steps.every((_, i) => app.store.progress.board[`${s.id}/${i}`]);
   const stages = FIRST_BOARD.map((s, n) => {
-    const state = el('span', { class: 'hush' });
+    const state = el('span', { class: 'state' });
     const box = el('details', { class: 'stage' }, el('summary', {}, el('h2', {}, `${n + 1}. ${s.title}`), ' ', state),
       el('p', { class: 'where' }, `In: ${s.editor}. `, el('a', { href: `#/lesson/${s.lesson}` }, `Lesson: ${lessonById(s.lesson).title}`)),
       stepList(s.steps, (i) => Boolean(app.store.progress.board[`${s.id}/${i}`]), (i, on) => {
@@ -1887,15 +2112,345 @@ function firstBoard(app) {
 return { boardSteps, boardDone, firstBoard };
 })();
 
+// src/content/shortcuts.js
+const module23 = (() => {
+// Default hotkeys of KiCad 10 as listed in the official manuals (Getting Started,
+// Schematic Editor, PCB Editor; documentation 10.0, revision 8acc7624).
+// level 1: needed for a first board, 2: everyday work, 3: the rest.
+// ctx: the action has this key only in this situation.
+// Each row: [key, action, level, ctx]
+
+const table = (editor, rows) => rows.map(([key, action, level, ctx = '']) => ({ id: `${editor}:${key}${ctx ? `:${ctx}` : ''}`, editor, key, action, level, ctx }));
+
+const EDITORS = { sch: 'Schematic Editor', pcb: 'PCB Editor', all: 'Both editors', view3d: '3D Viewer' };
+
+const SHORTCUTS = [
+  ...table('sch', [
+    ['A', 'Place symbols', 1],
+    ['P', 'Place power symbols', 1],
+    ['W', 'Draw wires', 1],
+    ['Q', 'Place no-connect flags', 1],
+    ['L', 'Place net labels', 1],
+    ['V', 'Edit value', 1],
+    ['F', 'Edit footprint', 2],
+    ['U', 'Edit reference designator', 2],
+    ['E', 'Edit properties', 1],
+    ['M', 'Move without keeping the wires attached', 1],
+    ['G', 'Drag and keep the wires attached', 1],
+    ['R', 'Rotate counterclockwise', 1],
+    ['Shift+R', 'Rotate clockwise', 2],
+    ['X', 'Mirror horizontally', 2],
+    ['Y', 'Mirror vertically', 2],
+    ['J', 'Place junctions', 2],
+    ['B', 'Draw buses', 2],
+    ['Z', 'Place wire to bus entries', 2],
+    ['C', 'Unfold a wire from a bus', 2],
+    ['Ctrl+L', 'Place global labels', 2],
+    ['H', 'Place hierarchical labels', 2],
+    ['S', 'Draw hierarchical sheets', 2],
+    ['Ins', 'Repeat the last item', 2],
+    ['T', 'Draw text', 2],
+    ['I', 'Draw lines (graphics, not wires)', 2],
+    ['O', 'Autoplace fields', 2],
+    ['`', 'Highlight a net', 2],
+    ['~', 'Clear net highlighting', 2],
+    ['/', 'Switch segment posture', 3, 'while drawing a wire'],
+    ['Backspace', 'Undo the last segment', 2, 'while drawing a wire'],
+    ['Shift+Space', 'Next line angle mode (90°, 45°, free)', 3],
+    ['Alt+S', 'Swap the selected items', 3],
+    ['Ctrl+E', 'Edit with the Symbol Editor', 3],
+    ['Ctrl+Shift+E', 'Edit the library symbol with the Symbol Editor', 3],
+    ['Ctrl+4', 'Select or expand the connection', 3],
+    ['Ctrl+H', 'Show the hierarchy navigator', 3],
+    ['Alt+Up', 'Navigate up one sheet', 3],
+    ['PgDn', 'Next sheet', 3],
+    ['PgUp', 'Previous sheet', 3],
+    ['D', 'Show the datasheet', 3],
+  ]),
+  ...table('pcb', [
+    ['X', 'Route a single track', 1],
+    ['V', 'Place a through via', 1, 'while routing'],
+    ['M', 'Move', 1],
+    ['R', 'Rotate counterclockwise', 1],
+    ['Shift+R', 'Rotate clockwise', 2],
+    ['F', 'Flip to the other side', 1, 'footprint selected'],
+    ['D', 'Drag tracks and keep 45° corners', 1],
+    ['G', 'Drag at a free angle', 2],
+    ['E', 'Edit properties', 1],
+    ['B', 'Fill all zones', 1],
+    ['Ctrl+B', 'Unfill all zones', 2],
+    ['Ctrl+Shift+Z', 'Draw filled zones', 1],
+    ['PgUp', 'Switch to the front copper layer (F.Cu)', 1],
+    ['PgDn', 'Switch to the back copper layer (B.Cu)', 1],
+    ['+', 'Next layer', 2],
+    ['-', 'Previous layer', 2],
+    ['Backspace', 'Undo the last segment', 1, 'while routing'],
+    ['End', 'Finish the route', 2, 'while routing'],
+    ['/', 'Switch track posture', 2, 'while routing'],
+    ['W', 'Switch to the next track width', 2],
+    ['Shift+W', 'Switch to the previous track width', 3],
+    ["'", 'Increase the via size', 3],
+    ['\\', 'Decrease the via size', 3],
+    ['Q', 'Use a custom track and via size', 3],
+    ['Ctrl+Shift+X', 'Place free-standing vias', 2],
+    ['A', 'Place footprints', 2],
+    ['L', 'Lock or unlock', 2],
+    ['U', 'Select or expand the connection', 2],
+    ['T', 'Get and move a footprint by its reference', 2],
+    ['O', 'Select all unconnected footprints', 3],
+    ['P', 'Pack and move footprints', 3],
+    ['Shift+M', 'Move exactly', 2],
+    ['Shift+P', 'Position relative to another item', 2],
+    ['Shift+Del', 'Delete the full track', 2],
+    ['Ctrl+Shift+L', 'Draw lines', 2],
+    ['Ctrl+Shift+T', 'Draw text', 2],
+    ['Ctrl+Shift+H', 'Draw orthogonal dimensions', 3],
+    ['Ctrl+Shift+C', 'Draw circles', 3],
+    ['Ctrl+Shift+A', 'Draw arcs', 3],
+    ['Ctrl+Shift+P', 'Draw polygons', 3],
+    ['Ctrl+Shift+K', 'Draw rule areas (keepouts)', 3],
+    ['Shift+C', 'Add a zone cutout', 3],
+    ['Ctrl+T', 'Create an array', 3],
+    ['6', 'Route a differential pair', 3],
+    ['7', 'Tune the length of a single track', 3],
+    ['8', 'Tune the length of a differential pair', 3],
+    ['9', 'Tune the skew of a differential pair', 3],
+    ['Ctrl+E', 'Open in the Footprint Editor', 3],
+    ['Ctrl+Shift+E', 'Edit the library footprint', 3],
+    ['`', 'Highlight a net', 2],
+    ['~', 'Clear net highlighting', 2],
+  ]),
+  ...table('all', [
+    ['Ctrl+S', 'Save', 1],
+    ['Ctrl+Z', 'Undo', 1],
+    ['Ctrl+Y', 'Redo', 1],
+    ['F8', 'Update PCB from Schematic', 1],
+    ['Alt+3', 'Show the 3D Viewer', 1],
+    ['Home', 'Zoom to fit', 1],
+    ['F1', 'Zoom in at the cursor', 2],
+    ['F2', 'Zoom out at the cursor', 2],
+    ['F4', 'Center on the cursor', 3],
+    ['F5', 'Refresh the view', 3],
+    ['N', 'Switch to the next grid', 2],
+    ['Shift+N', 'Switch to the previous grid', 2],
+    ['Alt+1', 'Switch to fast grid 1', 3],
+    ['Alt+2', 'Switch to fast grid 2', 3],
+    ['Space', 'Reset the local coordinates', 2],
+    ['Ctrl+U', 'Switch units', 2],
+    ['Ctrl+Shift+M', 'Measure tool', 2],
+    ['Del', 'Delete', 1],
+    ['Ctrl+D', 'Duplicate', 2],
+    ['Ctrl+F', 'Find', 2],
+    ['Ctrl+Shift+V', 'Paste special', 3],
+    ['Ctrl+F1', 'List the hotkeys', 1],
+    ['Ctrl+,', 'Open the preferences', 3],
+  ]),
+  ...table('view3d', [
+    ['Z', 'View from the top', 2],
+    ['Shift+Z', 'View from the bottom', 2],
+    ['F', 'Flip the board', 2],
+    ['Home', 'Home view', 3],
+    ['T', 'Show or hide through-hole models', 3],
+    ['S', 'Show or hide SMD models', 3],
+  ]),
+];
+
+/** Commands that have no hotkey until the user sets one. */
+const NO_HOTKEY = ['Annotate Schematic…', 'Assign Footprints…', 'Electrical Rules Checker', 'Design Rules Checker', 'Generate Bill of Materials…', 'Schematic Setup…', 'Board Setup…', 'Draw Rectangles', 'Zone Manager…', 'Plot…', 'Gerbers (.gbr)…', 'Drill Files (.drl)…'];
+return { EDITORS, SHORTCUTS, NO_HOTKEY };
+})();
+
+// src/core/trainer.js
+const module24 = (() => {
+// The shortcut trainer without any page: decks, repetition, key names.
+
+const { shuffled } = module18;
+
+const ROUND = 12;
+const WAIT = [0, 1, 3, 7, 14, 30]; // days until a card in box 0 to 5 comes back
+
+/** The day as a number, counted at local midnight. */
+const dayOf = (date) => Math.floor((date.getTime() - date.getTimezoneOffset() * 60000) / 864e5);
+
+const deck = (all, editor, level) => all.filter((s) => (editor === 'view3d' ? s.editor === 'view3d' : (s.editor === editor || s.editor === 'all') && s.level <= level));
+
+/** Due cards first, then new ones (easy before rare), then the ones that could wait. */
+function pickRound(cards, keys, today, dice, size = ROUND) {
+  const rank = (c) => { const k = keys[c.id]; return !k ? 1 : k.due <= today ? 0 : 2; };
+  const order = shuffled(cards, dice).sort((a, b) => rank(a) - rank(b) || (rank(a) === 1 ? a.level - b.level : (keys[a.id].due - keys[b.id].due)));
+  return shuffled(order.slice(0, size), dice);
+}
+
+function answered(old, right, today) {
+  const box = right ? Math.min((old?.box ?? 0) + 1, WAIT.length - 1) : 0;
+  return { box, right: (old?.right ?? 0) + (right ? 1 : 0), wrong: (old?.wrong ?? 0) + (right ? 0 : 1), due: today + WAIT[box] };
+}
+
+const NAMES = { ArrowUp: 'Up', ArrowDown: 'Down', ArrowLeft: 'Left', ArrowRight: 'Right', PageUp: 'PgUp', PageDown: 'PgDn', Insert: 'Ins', Delete: 'Del', ' ': 'Space', Spacebar: 'Space' };
+const MODIFIERS = new Set(['Control', 'Shift', 'Alt', 'Meta', 'AltGraph', 'CapsLock', 'Dead', 'Process', 'Unidentified', 'Fn', 'NumLock']);
+
+/** The keys of a keyboard event written as in the KiCad manual, or null while only modifiers are held. */
+function comboOf(event, mac = false) {
+  const code = event.code ?? '';
+  let name = NAMES[event.key] ?? event.key;
+  const letter = code.match(/^Key([A-Z])$/)?.[1], digit = code.match(/^Digit(\d)$/)?.[1];
+  // The physical key helps where Alt, another script or a typing aid changes the letter.
+  if (letter && !/^[a-z]$/i.test(name)) name = letter;
+  if (digit && (event.altKey || event.ctrlKey || event.metaKey)) name = digit;
+  if (MODIFIERS.has(name)) return null;
+  if (/^[a-z]$/.test(name)) name = name.toUpperCase();
+  const symbol = name.length === 1 && !/[A-Z0-9]/.test(name); // for ~ or + the Shift key is part of typing it
+  const ctrl = mac ? event.metaKey : event.ctrlKey;
+  return `${ctrl ? 'Ctrl+' : ''}${event.altKey ? 'Alt+' : ''}${event.shiftKey && !symbol ? 'Shift+' : ''}${name}`;
+}
+
+const parts = (combo) => { const keys = combo.split(/(?<=.)\+(?=.)/); return [...keys.slice(0, -1).sort(), keys.at(-1)].join('+'); };
+/** Is this what was asked? Another key with the same action in the same editor counts too. */
+const fits = (combo, card, all) => all.some((s) => parts(s.key) === parts(combo) && s.action === card.action && s.ctx === card.ctx && (s.editor === card.editor || s.editor === 'all' || card.editor === 'all'));
+
+/** Browsers may keep these for themselves (new tab, developer tools, …), so they are asked as a choice. */
+const KEPT = new Set(['Ctrl+4', 'Ctrl+T', 'Ctrl+Shift+T', 'Ctrl+Shift+P', 'Ctrl+Shift+A', 'Ctrl+Shift+C', 'Ctrl+Shift+K', 'Ctrl+Shift+E', 'Ctrl+Shift+M']);
+const KEPT_MAC = new Set(['Ctrl+H', 'Ctrl+,', 'Ctrl+E', 'Ctrl+Shift+Z', 'Alt+Up']);
+const canPress = (card, mac) => !KEPT.has(card.key) && !(mac && KEPT_MAC.has(card.key));
+
+/** Three wrong answers that cannot be right by accident. */
+function choices(card, all, what, dice) {
+  const pool = all.filter((s) => s.id !== card.id && s.key !== card.key && s.action !== card.action && (card.editor === 'view3d' ? s.editor === 'view3d' : card.editor === 'all' ? s.editor !== 'view3d' : s.editor === card.editor || s.editor === 'all'));
+  const near = shuffled(pool, dice).sort((a, b) => Math.abs(a.level - card.level) - Math.abs(b.level - card.level));
+  const wrong = [];
+  for (const s of near) if (wrong.length < 3 && !wrong.some((w) => w[what] === s[what])) wrong.push(s);
+  return shuffled([card, ...wrong], dice);
+}
+return { ROUND, WAIT, dayOf, deck, pickRound, answered, comboOf, fits, canPress, choices };
+})();
+
+// src/app/trainer-view.js
+const module25 = (() => {
+// The shortcut trainer: press the key, or pick it from four.
+
+const { el, keycaps } = module1;
+const { EDITORS, NO_HOTKEY, SHORTCUTS } = module23;
+const { answered, canPress, choices, comboOf, dayOf, deck, fits, pickRound } = module24;
+
+const DECKS = [['sch', 'Schematic Editor'], ['pcb', 'PCB Editor'], ['view3d', '3D Viewer']];
+const LEVELS = [[1, 'First board'], [2, 'Everyday work'], [3, 'Everything']];
+const what = (card) => (card.ctx ? `${card.action} (${card.ctx})` : card.action);
+const chosen = { editor: 'sch', level: 1, press: null };
+
+function picker(name, title, options, value, onpick) {
+  return el('fieldset', { class: 'picker' }, el('legend', {}, title), ...options.map(([id, label]) => el('label', { class: 'tick' }, el('input', { type: 'radio', name, checked: id === value, onchange: () => onpick(id) }), el('span', {}, label))));
+}
+
+function trainer(app) {
+  const { store } = app, today = () => dayOf(new Date());
+  chosen.press ??= !window.matchMedia('(pointer: coarse)').matches;
+  const stage = el('section', { class: 'lab trainer', 'aria-label': 'Trainer' }), sum = el('p', { class: 'small' });
+
+  const pool = () => deck(SHORTCUTS, chosen.editor, chosen.level);
+  function overview() {
+    const cards = pool(), keys = store.progress.keys;
+    const known = cards.filter((c) => (keys[c.id]?.box ?? 0) >= 3).length, due = cards.filter((c) => keys[c.id] && keys[c.id].due <= today()).length, fresh = cards.filter((c) => !keys[c.id]).length;
+    sum.textContent = `${cards.length} shortcuts in this set: ${known} known well, ${due} to repeat today, ${fresh} new.`;
+  }
+  function ready() {
+    overview();
+    stage.replaceChildren(el('p', {}, el('button', { type: 'button', onclick: play }, 'Start a round')), sum);
+  }
+
+  function play() {
+    const cards = pickRound(pool(), store.progress.keys, today());
+    const total = cards.length, missed = new Set();
+    let first = 0;
+    const next = () => (cards.length ? ask(cards.shift()) : end());
+    const note = (card, right) => {
+      if (!missed.has(card.id)) { store.progress.keys[card.id] = answered(store.progress.keys[card.id], right, today()); app.saved(); if (right) first += 1; }
+      if (!right) { missed.add(card.id); cards.push(card); }
+    };
+    const end = () => {
+      overview();
+      const button = el('button', { type: 'button', onclick: play }, 'Another round');
+      stage.replaceChildren(el('p', { class: 'says', role: 'status' }, `${first} of ${total} right at the first try.`), missed.size ? el('div', {}, el('p', {}, 'Have another look at these:'), el('ul', { class: 'keylist' }, ...[...missed].map((id) => { const c = SHORTCUTS.find((s) => s.id === id); return el('li', {}, keycaps(c.key), ` ${what(c)}`); }))) : null, button, sum);
+      button.focus();
+    };
+    const head = () => el('p', { class: 'small' }, `${EDITORS[chosen.editor]}. ${total - cards.length - 1 < total ? `${Math.max(cards.length, 0)} more after this one.` : ''}`);
+
+    /** Shows the answer and waits for a key or click, so a miss gets read. */
+    function settle(card, right, said, area) {
+      note(card, right);
+      // A key that is still held down must not press this button.
+      const on = el('button', { type: 'button', onclick: next, onkeydown: (e) => { if (e.repeat) e.preventDefault(); } }, cards.length ? 'Next' : 'See the result');
+      area.replaceChildren(el('p', { class: `says ${right ? 'good' : 'bad'}`, role: 'status' }, said, ' ', keycaps(card.key), ` ${what(card)}`), on);
+      on.focus();
+    }
+
+    function ask(card) {
+      const area = el('div');
+      if (chosen.press && canPress(card, store.progress.settings.mac)) {
+        const pad = el('div', { class: 'keypad', tabindex: '0', role: 'application', 'aria-label': `Press the key for: ${what(card)}. Escape shows the answer.` }, 'Press the key');
+        pad.addEventListener('keydown', (e) => {
+          if (e.key === 'Tab') return; // always a way out
+          e.preventDefault(); e.stopPropagation();
+          if (e.repeat) return;
+          if (e.key === 'Escape') { settle(card, false, 'It is', area); return; }
+          const combo = comboOf(e, store.progress.settings.mac);
+          if (combo === null) return;
+          const right = fits(combo, card, SHORTCUTS);
+          if (right) settle(card, true, 'Right.', area);
+          else settle(card, false, `You pressed ${combo}. It is`, area);
+        });
+        area.append(pad, el('p', { class: 'small' }, 'Esc shows the answer. If letters come out changed, switch off Telex or VNI typing.'));
+        stage.replaceChildren(head(), el('p', { class: 'ask' }, what(card)), area);
+        pad.focus();
+      } else {
+        const side = Math.random() < 0.5 ? 'key' : 'action';
+        const options = choices(card, SHORTCUTS, side).map((o) => el('button', { type: 'button', class: 'plain', onclick: () => settle(card, o === card, o === card ? 'Right.' : 'It is', area) }, side === 'key' ? keycaps(o.key) : what(o)));
+        area.append(el('div', { class: 'four' }, ...options));
+        stage.replaceChildren(head(), side === 'key' ? el('p', { class: 'ask' }, what(card)) : el('p', { class: 'ask' }, 'What does ', keycaps(card.key), ' do?'), area);
+        options[0].focus();
+      }
+    }
+    next();
+  }
+
+  const list = el('div'), search = el('input', { type: 'search', id: 'key-search', autocomplete: 'off', oninput: () => fill() });
+  function fill() {
+    const words = search.value.trim().toLowerCase();
+    const found = SHORTCUTS.filter((s) => !words || s.key.toLowerCase() === words || `${s.action} ${s.ctx} ${s.key}`.toLowerCase().includes(words));
+    list.replaceChildren(...Object.entries(EDITORS).map(([id, name]) => { const own = found.filter((s) => s.editor === id); return own.length ? el('section', {}, el('h3', {}, name), el('ul', { class: 'keylist' }, ...own.map((s) => el('li', {}, keycaps(s.key), ` ${what(s)}`)))) : null; }).filter(Boolean));
+    if (!found.length) list.replaceChildren(el('p', {}, 'No shortcut fits these words.'));
+  }
+  fill();
+  ready();
+  const change = (key) => (value) => { chosen[key] = value; ready(); };
+  return [
+    el('h1', { tabindex: '-1' }, 'Shortcut trainer'),
+    el('p', { class: 'purpose' }, 'Rounds of up to 12 cards. What you miss comes back in the same round and again today. What you know comes back after 1, 3, 7, 14 and 30 days.'),
+    picker('deck', 'Editor', DECKS, chosen.editor, change('editor')),
+    picker('level', 'How much', LEVELS, chosen.level, change('level')),
+    picker('mode', 'Answer by', [[true, 'pressing the key'], [false, 'choosing from four']], chosen.press, change('press')),
+    stage,
+    el('p', { class: 'small' }, 'A browser keeps some keys for itself, for example Ctrl+T. Those cards always give you four answers.'),
+    el('h2', {}, 'All shortcuts'),
+    el('p', {}, el('label', { for: 'key-search' }, 'Search by key or action '), search),
+    list,
+    el('h3', {}, 'No default key'),
+    el('p', {}, `These are used a lot and have no key until you set one: ${NO_HOTKEY.join(', ')}.`),
+    el('p', { class: 'sources' }, 'Defaults of KiCad 10 from the official manuals. If you changed your hotkeys, trust the list in KiCad (Ctrl+F1).'),
+  ];
+}
+return { trainer };
+})();
+
 // src/app/main.js
-const module20 = (() => {
+const module26 = (() => {
 // Starts the page and shows the right part for the address after the #.
 
 const { el, rich } = module1;
 const { LESSONS, MODULES, lessonsOf, lessonById } = module5;
 const { openStore, lessonState } = module6;
-const { firstBoard, boardDone, boardSteps } = module19;
-const { lessonView } = module17;
+const { firstBoard, boardDone, boardSteps } = module22;
+const { lessonView } = module20;
+const { trainer } = module25;
 
 let storage;
 try { storage = window.localStorage; } catch { storage = { getItem() { throw new Error('no storage'); }, setItem() { throw new Error('no storage'); } }; }
@@ -1941,7 +2496,7 @@ function home() {
 
 const missing = () => [el('h1', { tabindex: '-1' }, 'There is nothing at this address'), el('p', {}, el('a', { class: 'button', href: '#/' }, 'Go to the course'))];
 
-const PAGES = { '': home, 'first-board': firstBoard };
+const PAGES = { '': home, 'first-board': firstBoard, shortcuts: trainer };
 
 function show(focus = true) {
   const lesson = lessonById(currentLesson());

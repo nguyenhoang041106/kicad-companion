@@ -13,7 +13,7 @@ export function firstBoard(app) {
   const bar = el('progress', { max: `${boardSteps}`, value: `${boardDone(progress)}`, 'aria-label': 'Steps done' }), count = el('span');
   const complete = (s) => s.steps.every((_, i) => app.store.progress.board[`${s.id}/${i}`]);
   const stages = FIRST_BOARD.map((s, n) => {
-    const state = el('span', { class: 'hush' });
+    const state = el('span', { class: 'state' });
     const box = el('details', { class: 'stage' }, el('summary', {}, el('h2', {}, `${n + 1}. ${s.title}`), ' ', state),
       el('p', { class: 'where' }, `In: ${s.editor}. `, el('a', { href: `#/lesson/${s.lesson}` }, `Lesson: ${lessonById(s.lesson).title}`)),
       stepList(s.steps, (i) => Boolean(app.store.progress.board[`${s.id}/${i}`]), (i, on) => {

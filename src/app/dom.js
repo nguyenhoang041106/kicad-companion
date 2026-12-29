@@ -21,7 +21,11 @@ export function drawing(svg, className = 'picture') {
   return box;
 }
 
-export const keycaps = (combo) => el('span', { class: 'keys' }, ...combo.split(/(?<=.)\+(?=.)/).map((k) => el('kbd', {}, k)));
+let mac = false;
+/** On a Mac, KiCad uses Cmd where the manual says Ctrl, and Option for Alt. */
+export const useMac = (on) => { mac = on; };
+const MAC = { Ctrl: 'Cmd', Alt: 'Option' };
+export const keycaps = (combo) => el('span', { class: 'keys' }, ...combo.split(/(?<=.)\+(?=.)/).map((k) => el('kbd', {}, mac ? MAC[k] ?? k : k)));
 
 export const menu = (path) => el('span', { class: 'menu' }, ...path.split(/ ?> ?/).flatMap((part, i) => (i ? [el('span', { class: 'then', 'aria-label': 'then' }, ' › '), part] : [part])));
 
