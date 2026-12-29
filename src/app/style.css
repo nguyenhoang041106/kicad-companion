@@ -178,3 +178,5 @@ progress { width: 14rem; height: .7rem; accent-color: var(--good); }
 .keylist li { break-inside: avoid; padding: .2rem 0; }
 input[type='search'] { font: inherit; color: var(--ink); background: var(--panel); border: 1px solid var(--soft); border-radius: 4px; padding: .4rem .6rem; min-width: min(18rem, 100%); }
 .picker .tick span { white-space: nowrap; }
+.glossary dt { font-weight: 600; margin-top: .8rem; }
+.glossary dd { margin: 0; }

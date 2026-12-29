@@ -1,6 +1,6 @@
 {
   "name": "kicad-companion",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "description": "An offline page that teaches the KiCad 10 workflow: lessons, quizzes, a shortcut trainer and a guided first board",
   "private": true,
   "type": "module",
@@ -10,7 +10,6 @@
   },
   "license": "MIT",
   "devDependencies": {
-    "@napi-rs/canvas": "^1.2.1",
     "jsdom": "^31.3.0"
   }
 }

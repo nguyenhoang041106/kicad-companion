@@ -238,3 +238,61 @@ test('the list of shortcuts can be searched', () => {
   search.value = '<b>zzz'; search.dispatchEvent(new page.window.Event('input'));
   assert.match(page.text('#main'), /No shortcut fits/);
 });
+
+test('settings: look and keyboard', () => {
+  const page = openPage({ hash: '#/settings' });
+  const radio = (words) => page.all('.tick').find((l) => l.textContent.includes(words)).querySelector('input');
+  page.tick(radio('dark'), true);
+  assert.equal(page.document.documentElement.getAttribute('data-theme'), 'dark');
+  page.tick(radio('Mac'), true);
+  page.go('#/lesson/drc');
+  assert.match(page.text('.steps'), /CmdZ/);
+  const again = openPage({ hash: '#/', saved: { 'kicad-companion-1': page.progress() } });
+  assert.equal(again.document.documentElement.getAttribute('data-theme'), 'dark');
+});
+
+test('progress goes to a file and comes back', async () => {
+  const page = openPage({ hash: '#/lesson/erc' });
+  page.tick(page.one('.steps input'), true);
+  page.go('#/settings');
+  page.button('Save to a file').click();
+  const [{ name, blob }] = page.downloads;
+  assert.equal(name, 'kicad-companion-progress.json');
+  const text = await new Promise((done) => { const r = new page.window.FileReader(); r.onload = () => done(r.result); r.readAsText(blob); });
+
+  const other = openPage({ hash: '#/settings' });
+  const give = async (content) => {
+    const input = other.one('input[type=file]');
+    Object.defineProperty(input, 'files', { configurable: true, value: [{ name: 'x.json', size: content.length, text: async () => content }] });
+    input.dispatchEvent(new other.window.Event('change'));
+    await new Promise((r) => setTimeout(r, 10));
+  };
+  for (const bad of ['', '[]', '{"version":2}', 'hello']) { await give(bad); assert.match(other.text('#main .says'), /Nothing was changed/); }
+  await give(text);
+  assert.match(other.text('#main .says'), /^Opened x\.json/);
+  assert.equal(other.progress().steps['erc/0'], true);
+  other.button('Delete progress').click();
+  other.button('Delete everything').click();
+  assert.deepEqual(other.progress().steps, {});
+});
+
+test('the glossary points to real lessons and can be searched', () => {
+  const page = openPage({ hash: '#/guide' });
+  assert.ok(page.all('.glossary dt').length > 30);
+  const search = page.one('#word-search');
+  search.value = 'ratsnest'; search.dispatchEvent(new page.window.Event('input'));
+  assert.equal(page.all('.glossary dt').length, 1);
+  search.value = 'qqq'; search.dispatchEvent(new page.window.Event('input'));
+  assert.match(page.text('.glossary'), /Nothing found/);
+});
+
+test('every page opens without errors, loads nothing and has one heading', () => {
+  const page = openPage();
+  for (const hash of ['#/', '#/first-board', '#/shortcuts', '#/guide', '#/settings', ...LESSONS.map((l) => `#/lesson/${l.id}`), '#/lesson/none', '#/constructor', '#/toString']) {
+    page.go(hash);
+    assert.equal(page.all('#main h1').length, 1, hash);
+    assert.doesNotMatch(page.text('#main'), /undefined|\[object|NaN|\*\*|\[\[/, hash);
+    for (const a of page.all('#main a[href^="#/lesson/"]')) assert.ok(LESSONS.some((l) => a.getAttribute('href') === `#/lesson/${l.id}`), a.getAttribute('href'));
+  }
+  assert.deepEqual([page.errors, page.loads], [[], []]);
+});

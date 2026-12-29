@@ -185,6 +185,9 @@ progress { width: 14rem; height: .7rem; accent-color: var(--good); }
 .keylist { list-style: none; padding: 0; columns: 2 20rem; column-gap: 2rem; }
 .keylist li { break-inside: avoid; padding: .2rem 0; }
 input[type='search'] { font: inherit; color: var(--ink); background: var(--panel); border: 1px solid var(--soft); border-radius: 4px; padding: .4rem .6rem; min-width: min(18rem, 100%); }
+.picker .tick span { white-space: nowrap; }
+.glossary dt { font-weight: 600; margin-top: .8rem; }
+.glossary dd { margin: 0; }
 </style>
 </head>
 <body>
@@ -195,6 +198,8 @@ input[type='search'] { font: inherit; color: var(--ink); background: var(--panel
     <a href="#/">Lessons</a>
     <a href="#/first-board">First board</a>
     <a href="#/shortcuts">Shortcuts</a>
+    <a href="#/guide">Guide</a>
+    <a href="#/settings">Settings</a>
   </nav>
 </header>
 <p id="notice" class="notice" role="status" hidden>This browser does not let the page save. Your progress is lost when you close it.</p>
@@ -202,7 +207,7 @@ input[type='search'] { font: inherit; color: var(--ink); background: var(--panel
   <aside aria-label="Course" id="track"></aside>
   <main id="main"></main>
 </div>
-<footer>Version 0.1.0. For KiCad 10, checked against the 10.0 manuals at docs.kicad.org. Not made or endorsed by the KiCad project.</footer>
+<footer>Version 1.0.0. For KiCad 10, checked against the 10.0 manuals at docs.kicad.org. Not made or endorsed by the KiCad project.</footer>
 <noscript>This page needs JavaScript.</noscript>
 <script>
 'use strict';
@@ -873,6 +878,7 @@ function openStore(storage) {
     progress: progress ?? emptyProgress(),
     get saving() { return saving; },
     damaged,
+    fresh: progress === null,
     save() {
       try { storage.setItem(STORAGE_KEY, JSON.stringify(store.progress)); saving = true; } catch { saving = false; }
       return saving;
@@ -2112,8 +2118,142 @@ function firstBoard(app) {
 return { boardSteps, boardDone, firstBoard };
 })();
 
-// src/content/shortcuts.js
+// src/content/glossary.js
 const module23 = (() => {
+// Short explanations. [word, meaning, lesson that treats it]
+const GLOSSARY = [
+  ['Annotation', 'Giving every part its number, such as R1 or C3.', 'annotation'],
+  ['BOM', 'Bill of materials, the list of parts to buy.', 'order'],
+  ['Clearance', 'The smallest allowed gap between copper of different nets.', 'boardsetup'],
+  ['Constraint', 'An absolute limit for the whole board. Nothing may go below it.', 'boardsetup'],
+  ['Courtyard', 'The space around a part that no other part may enter.', 'placement'],
+  ['Cross-probing', 'Click an item in one editor and KiCad shows it in the other.', 'workflow'],
+  ['Decoupling capacitor', 'A small capacitor at the power pin of a chip. It delivers short bursts of current.', 'placement'],
+  ['DRC', 'Design rules check. It compares the board with your rules and with the schematic.', 'drc'],
+  ['Drill file', 'The list of holes with position and size, usually in Excellon format.', 'gerbers'],
+  ['Edge.Cuts', 'The layer with the outline of the board.', 'placement'],
+  ['ERC', 'Electrical rules check. It looks for wrong or missing connections in the schematic.', 'erc'],
+  ['F.Cu and B.Cu', 'Copper on the front and on the back.', 'routing'],
+  ['Footprint', 'Pads, holes and outline of a part on the board.', 'footprints'],
+  ['Gerber', 'A file with the picture of one layer, made for the factory.', 'gerbers'],
+  ['Island', 'Zone copper that is connected to nothing.', 'zones'],
+  ['Junction', 'The dot that connects crossing wires.', 'wiring'],
+  ['Mil', 'A thousandth of an inch, 0.0254 mm.', 'project'],
+  ['Net', 'All pins that are electrically connected.', 'workflow'],
+  ['Net class', 'A group of nets with the same clearance, track width and via size.', 'boardsetup'],
+  ['Net label', 'A name on a wire. Wires with the same name on one sheet are connected.', 'labels'],
+  ['Pad', 'The copper area where a leg is soldered. Its number joins it to a pin of the symbol.', 'footprints'],
+  ['Pitch', 'The distance between two neighbouring legs or pins, centre to centre.', 'footprints'],
+  ['Placement file', 'Position and angle of each part, for a machine that puts parts on the board.', 'order'],
+  ['PWR_FLAG', 'A symbol that tells ERC where power enters a net.', 'labels'],
+  ['Ratsnest', 'Thin lines between pads that still need copper.', 'workflow'],
+  ['Reference', 'The name of one part, such as D1.', 'symbols'],
+  ['Silkscreen', 'Text and outlines printed on the board.', 'view3d'],
+  ['Solder mask', 'The coloured lacquer. It leaves the pads open.', 'gerbers'],
+  ['Symbol', 'The drawing of a part in the schematic.', 'symbols'],
+  ['Thermal relief', 'Thin spokes that connect a pad to a zone, so that you can solder it.', 'zones'],
+  ['THT and SMD', 'Parts with legs through holes, and parts that sit on the surface.', 'footprints'],
+  ['Track', 'A copper line on the board.', 'routing'],
+  ['Via', 'A plated hole that takes a track to another layer.', 'routing'],
+  ['Zone', 'An area that KiCad fills with copper, usually ground.', 'zones'],
+];
+return { GLOSSARY };
+})();
+
+// src/app/guide.js
+const module24 = (() => {
+// The guide inside the page, and the glossary.
+
+const { el, keycaps, rich } = module1;
+const { GLOSSARY } = module23;
+const { lessonById } = module5;
+
+function guide() {
+  const list = el('dl', { class: 'glossary' }), search = el('input', { type: 'search', id: 'word-search', autocomplete: 'off', oninput: () => fill() });
+  function fill() {
+    const words = search.value.trim().toLowerCase();
+    const found = GLOSSARY.filter(([word, meaning]) => `${word} ${meaning}`.toLowerCase().includes(words));
+    list.replaceChildren(...found.flatMap(([word, meaning, lesson]) => [el('dt', {}, word), el('dd', {}, meaning, ' ', el('a', { href: `#/lesson/${lesson}` }, lessonById(lesson).title))]));
+    if (!found.length) list.replaceChildren(el('dt', {}, 'Nothing found'), el('dd', {}, 'Try a shorter word.'));
+  }
+  fill();
+  return [
+    el('h1', { tabindex: '-1' }, 'Guide'),
+    el('p', { class: 'purpose' }, 'KiCad on one half of the screen, this page on the other. That is how it works best.'),
+    el('h2', {}, 'A good way through'),
+    el('ol', {}, ...['Read one lesson and play with its exercise.', 'Do the steps under "Now do it in KiCad" in KiCad itself, and tick them.', 'Take the quiz. Four of five right answers complete the lesson.', 'Spend five minutes a day in the shortcut trainer. Start with the set "First board".', 'After lesson 7, or whenever you like, start **Your first board** and do it from the empty project to the finished files.'].map((x) => el('li', {}, ...rich(x)))),
+    el('h2', {}, 'What this page can and cannot do'),
+    el('ul', {}, ...[
+      'It explains KiCad 10. It is **not** KiCad, it does not run KiCad, and it cannot open or check your files.',
+      'The exercises are small simulations written for this page. They follow the rules in the manual, but the real program knows many more.',
+      'You tick the steps yourself. The page has no way to see whether they worked.',
+      'Menus and keys come from the official manuals for KiCad 10.0. If your screen shows something else, believe your screen and open the manual through the link under the lesson.',
+      'Numbers such as 0.2 mm clearance are comfortable values for common makers. The page of your own maker decides.',
+      'It works without the internet and sends nothing anywhere.',
+    ].map((x) => el('li', {}, ...rich(x)))),
+    el('h2', {}, 'In the trainer'),
+    el('ul', {}, el('li', {}, 'Press the real key. ', keycaps('Esc'), ' shows the answer, ', keycaps('Tab'), ' leaves the field.'), el('li', {}, 'If Telex or VNI typing is on, letters may come out changed. Switch it off for the trainer and for KiCad.'), el('li', {}, 'On a phone you choose from four answers.')),
+    el('h2', {}, 'Words'),
+    el('p', {}, el('label', { for: 'word-search' }, 'Search the glossary '), search),
+    list,
+  ];
+}
+return { guide };
+})();
+
+// src/app/settings.js
+const module25 = (() => {
+// Look, keyboard and the saved progress.
+
+const { el, useMac } = module1;
+const { cleanProgress, emptyProgress } = module6;
+
+function useSettings({ theme, mac }) {
+  if (theme === 'auto') document.documentElement.removeAttribute('data-theme'); else document.documentElement.setAttribute('data-theme', theme);
+  useMac(mac);
+}
+
+const radios = (name, title, options, value, onpick) => el('fieldset', { class: 'picker' }, el('legend', {}, title), ...options.map(([id, label]) => el('label', { class: 'tick' }, el('input', { type: 'radio', name, checked: id === value, onchange: () => onpick(id) }), el('span', {}, label))));
+
+function settingsPage(app) {
+  const { store } = app;
+  const says = el('p', { class: 'says', role: 'status' });
+  const set = (key) => (value) => { store.progress.settings[key] = value; app.saved(); useSettings(store.progress.settings); };
+  const use = (progress, words) => { store.replace(progress); useSettings(progress.settings); app.saved(); app.show(false); document.querySelector('#main .says').textContent = words; };
+
+  const save = () => {
+    const blob = new Blob([JSON.stringify(store.progress, null, 1)], { type: 'application/json' });
+    const link = el('a', { href: URL.createObjectURL(blob), download: 'kicad-companion-progress.json' });
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+    says.textContent = 'The file is in your downloads.';
+  };
+  const file = el('input', { type: 'file', accept: '.json,application/json', hidden: true, onchange: async () => {
+    const [chosen] = file.files;
+    if (!chosen) return;
+    let progress = null;
+    try { if (chosen.size < 1e6) progress = cleanProgress(JSON.parse(await chosen.text())); } catch { /* said below */ }
+    file.value = '';
+    if (progress) use(progress, `Opened ${chosen.name}. It replaced what was here.`); else says.textContent = 'This file does not hold progress from this page. Nothing was changed.';
+  } });
+  const sure = el('div', { hidden: true }, el('p', {}, 'Delete all ticks, quiz results and trainer cards in this browser? This cannot be undone.'),
+    el('div', { class: 'row' }, el('button', { type: 'button', onclick: () => use({ ...emptyProgress(), settings: store.progress.settings }, 'Everything was deleted. You start fresh.') }, 'Delete everything'), el('button', { type: 'button', class: 'plain', onclick: () => { sure.hidden = true; } }, 'Keep it')));
+  return [
+    el('h1', { tabindex: '-1' }, 'Settings'),
+    radios('theme', 'Look', [['auto', 'like the system'], ['light', 'light'], ['dark', 'dark']], store.progress.settings.theme, set('theme')),
+    radios('mac', 'Keyboard', [[false, 'Windows or Linux'], [true, 'Mac (Cmd, Option)']], store.progress.settings.mac, set('mac')),
+    el('h2', {}, 'Your progress'),
+    el('p', {}, 'Ticks, quiz results and trainer cards stay in this browser on this device. If you clear the browser\'s data, move the page to another folder or use another browser, they may be gone. A file keeps them safe.'),
+    el('div', { class: 'row' }, el('button', { type: 'button', onclick: save }, 'Save to a file'), el('button', { type: 'button', class: 'plain', onclick: () => file.click() }, 'Open a file'), file, el('button', { type: 'button', class: 'plain', onclick: () => { sure.hidden = false; sure.querySelector('button').focus(); } }, 'Delete progress')),
+    sure, says,
+    store.damaged ? el('p', { class: 'warn' }, 'The saved progress could not be read at the last start, so the page began fresh. The unreadable text is kept in the browser under "kicad-companion-1-damaged".') : null,
+  ].filter(Boolean);
+}
+return { useSettings, settingsPage };
+})();
+
+// src/content/shortcuts.js
+const module26 = (() => {
 // Default hotkeys of KiCad 10 as listed in the official manuals (Getting Started,
 // Schematic Editor, PCB Editor; documentation 10.0, revision 8acc7624).
 // level 1: needed for a first board, 2: everyday work, 3: the rest.
@@ -2261,7 +2401,7 @@ return { EDITORS, SHORTCUTS, NO_HOTKEY };
 })();
 
 // src/core/trainer.js
-const module24 = (() => {
+const module27 = (() => {
 // The shortcut trainer without any page: decks, repetition, key names.
 
 const { shuffled } = module18;
@@ -2325,12 +2465,12 @@ return { ROUND, WAIT, dayOf, deck, pickRound, answered, comboOf, fits, canPress,
 })();
 
 // src/app/trainer-view.js
-const module25 = (() => {
+const module28 = (() => {
 // The shortcut trainer: press the key, or pick it from four.
 
 const { el, keycaps } = module1;
-const { EDITORS, NO_HOTKEY, SHORTCUTS } = module23;
-const { answered, canPress, choices, comboOf, dayOf, deck, fits, pickRound } = module24;
+const { EDITORS, NO_HOTKEY, SHORTCUTS } = module26;
+const { answered, canPress, choices, comboOf, dayOf, deck, fits, pickRound } = module27;
 
 const DECKS = [['sch', 'Schematic Editor'], ['pcb', 'PCB Editor'], ['view3d', '3D Viewer']];
 const LEVELS = [[1, 'First board'], [2, 'Everyday work'], [3, 'Everything']];
@@ -2442,7 +2582,7 @@ return { trainer };
 })();
 
 // src/app/main.js
-const module26 = (() => {
+const module29 = (() => {
 // Starts the page and shows the right part for the address after the #.
 
 const { el, rich } = module1;
@@ -2450,7 +2590,9 @@ const { LESSONS, MODULES, lessonsOf, lessonById } = module5;
 const { openStore, lessonState } = module6;
 const { firstBoard, boardDone, boardSteps } = module22;
 const { lessonView } = module20;
-const { trainer } = module25;
+const { guide } = module24;
+const { settingsPage, useSettings } = module25;
+const { trainer } = module28;
 
 let storage;
 try { storage = window.localStorage; } catch { storage = { getItem() { throw new Error('no storage'); }, setItem() { throw new Error('no storage'); } }; }
@@ -2479,11 +2621,13 @@ function drawTrack() { $('track').replaceChildren(...track(currentLesson())); }
 
 function home() {
   const next = LESSONS.find((l) => lessonState(app.store.progress, l.id) !== 'done') ?? LESSONS[0];
+  const done = LESSONS.filter((l) => lessonState(app.store.progress, l.id) === 'done').length;
   const begun = LESSONS.some((l) => lessonState(app.store.progress, l.id) !== 'new');
   return [
     el('h1', { tabindex: '-1' }, 'Learn to make a circuit board with KiCad 10'),
     el('p', { class: 'purpose' }, 'Read a short lesson here, do the same step in KiCad on your PC, then come back and test yourself.'),
     el('p', {}, el('a', { class: 'button', href: `#/lesson/${next.id}` }, begun ? `Continue: ${next.title}` : `Start: ${next.title}`)),
+    begun ? el('p', { class: 'tally' }, el('progress', { max: `${LESSONS.length}`, value: `${done}`, 'aria-label': 'Lessons complete' }), `${done} of ${LESSONS.length} lessons complete`) : null,
     el('p', { class: 'warn' }, ...rich('This page teaches KiCad. It is **not** KiCad and cannot open or check your files. You need KiCad 10 itself, which is free from kicad.org.')),
     ...MODULES.map((m) => el('section', {}, el('h2', {}, m.title), el('p', {}, m.about), el('ol', { class: 'track' }, ...lessonsOf(m.id).map((l) => {
       const state = lessonState(app.store.progress, l.id);
@@ -2491,17 +2635,17 @@ function home() {
     })))),
     el('section', {}, el('h2', {}, 'Your first board'), el('p', {}, 'An LED board from the empty project to the finished files, step by step.'),
       el('p', {}, el('a', { class: 'button plain', href: '#/first-board' }, boardDone(app.store.progress) ? `Go on: ${boardDone(app.store.progress)} of ${boardSteps} steps done` : 'Open the walkthrough'))),
-  ];
+  ].filter(Boolean);
 }
 
 const missing = () => [el('h1', { tabindex: '-1' }, 'There is nothing at this address'), el('p', {}, el('a', { class: 'button', href: '#/' }, 'Go to the course'))];
 
-const PAGES = { '': home, 'first-board': firstBoard, shortcuts: trainer };
+const PAGES = { '': home, 'first-board': firstBoard, shortcuts: trainer, guide, settings: settingsPage };
 
 function show(focus = true) {
   const lesson = lessonById(currentLesson());
   const name = location.hash.replace(/^#\/?/, '');
-  const parts = lesson ? lessonView(lesson, app) : (PAGES[name] ?? missing)(app);
+  const parts = lesson ? lessonView(lesson, app) : (Object.hasOwn(PAGES, name) ? PAGES[name] : missing)(app);
   $('main').replaceChildren(...parts);
   document.body.classList.toggle('reading', Boolean(lesson));
   const title = $('main').querySelector('h1');
@@ -2515,6 +2659,8 @@ function show(focus = true) {
   if (focus) title.focus({ preventScroll: true });
 }
 
+if (app.store.fresh && /^Mac/.test(navigator.platform ?? '')) app.store.progress.settings.mac = true;
+useSettings(app.store.progress.settings);
 window.addEventListener('hashchange', () => show());
 $('notice').hidden = app.store.saving;
 show(false);

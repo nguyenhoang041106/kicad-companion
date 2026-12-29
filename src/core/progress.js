@@ -44,6 +44,7 @@ export function openStore(storage) {
     progress: progress ?? emptyProgress(),
     get saving() { return saving; },
     damaged,
+    fresh: progress === null,
     save() {
       try { storage.setItem(STORAGE_KEY, JSON.stringify(store.progress)); saving = true; } catch { saving = false; }
       return saving;
